@@ -1,0 +1,1735 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>監督式學習：迴歸模型互動實驗室</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter, JetBrains Mono & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#312e81',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Custom range slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #e2e8f0;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #4f46e5;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(79, 70, 229, 0.4);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Syntax highlighting classes */
+    .tok-kw { color: #c084fc; font-weight: 500; }
+    .tok-fn { color: #60a5fa; }
+    .tok-str { color: #34d399; }
+    .tok-num { color: #fbbf24; }
+    .tok-com { color: #64748b; font-style: italic; }
+    .tok-cls { color: #f472b6; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-800">
+
+  <!-- Mobile Top Header -->
+  <header class="lg:hidden sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 flex items-center justify-between shadow-md">
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-teal-500 flex items-center justify-center font-bold text-sm shadow-inner">RG</div>
+      <span class="font-semibold tracking-tight text-sm sm:text-base">迴歸模型互動實驗室</span>
+    </div>
+    <button id="mobile-menu-btn" class="p-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white focus:outline-none" aria-label="開啟選單">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+      </svg>
+    </button>
+  </header>
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-40 hidden lg:hidden transition-opacity"></div>
+
+  <div class="flex min-h-screen">
+    <!-- Dark Sidebar Navigation -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-slate-900 text-slate-200 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out shadow-xl shrink-0">
+      <!-- Brand Header -->
+      <div class="p-6 border-b border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/30">
+            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="font-bold text-white text-base leading-tight">監督式學習實驗室</h1>
+            <p class="text-xs text-teal-300 font-medium mt-0.5">Regression Models</p>
+          </div>
+        </div>
+        <button id="close-sidebar-btn" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav class="flex-1 overflow-y-auto p-4 space-y-1.5" id="nav-container">
+        <div class="px-3 py-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">總覽與幾何直覺</div>
+        <button data-tab="overview" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-left">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+          </svg>
+          <span>模型總覽比較</span>
+        </button>
+
+        <div class="px-3 pt-4 pb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">三大迴歸模型</div>
+        <button data-tab="linear" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-left">
+          <span class="w-6 h-6 rounded-lg bg-slate-800 flex items-center justify-center text-xs font-bold text-blue-400">1</span>
+          <div>
+            <div class="leading-tight">線性迴歸 (OLS)</div>
+            <div class="text-[11px] text-slate-400">Linear Regression</div>
+          </div>
+        </button>
+        <button data-tab="ridge" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-left">
+          <span class="w-6 h-6 rounded-lg bg-slate-800 flex items-center justify-center text-xs font-bold text-indigo-400">2</span>
+          <div>
+            <div class="leading-tight">Ridge 迴歸 (L2)</div>
+            <div class="text-[11px] text-slate-400">L2 Regularization</div>
+          </div>
+        </button>
+        <button data-tab="lasso" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-left">
+          <span class="w-6 h-6 rounded-lg bg-slate-800 flex items-center justify-center text-xs font-bold text-emerald-400">3</span>
+          <div>
+            <div class="leading-tight">Lasso 迴歸 (L1)</div>
+            <div class="text-[11px] text-slate-400">L1 Regularization</div>
+          </div>
+        </button>
+
+        <div class="px-3 pt-4 pb-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500">綜合競技場</div>
+        <button data-tab="arena" class="nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all text-left">
+          <svg class="w-5 h-5 shrink-0 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <div>
+            <div class="leading-tight">三模型同台對決</div>
+            <div class="text-[11px] text-slate-400">OLS vs Ridge vs Lasso</div>
+          </div>
+        </button>
+      </nav>
+
+      <!-- Footer Info -->
+      <div class="p-4 border-t border-slate-800 text-xs text-slate-400">
+        <div class="bg-slate-800/70 rounded-xl p-3">
+          <p class="font-medium text-slate-300 mb-1">操作小提示</p>
+          <p class="leading-relaxed">畫布中<strong>左鍵點擊</strong>新增資料點，<strong>右鍵或點擊現有點</strong>即可移除，即時觀察曲線與權重變化。</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto w-full">
+
+      <!-- ==================== 1. OVERVIEW TAB ==================== -->
+      <section id="view-overview" class="space-y-6">
+        <div class="bg-gradient-to-r from-slate-900 via-indigo-900 to-teal-800 rounded-2xl p-6 sm:p-8 text-white shadow-lg">
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-xs font-medium mb-3 backdrop-blur-xs">
+            <span>Supervised Learning</span>
+            <span>•</span>
+            <span>迴歸與正則化實驗室</span>
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">監督式學習：迴歸模型總覽比較</h2>
+          <p class="mt-2.5 text-indigo-100 max-w-3xl text-sm sm:text-base leading-relaxed">
+            迴歸 (Regression) 的目標是預測連續數值。當多項式階數過高或特徵間存在多重共線性時，傳統最小平方法 (OLS) 容易產生嚴重過擬合；透過加入 <strong>L2 (Ridge)</strong> 或 <strong>L1 (Lasso)</strong> 正則化懲罰項，能有效控制模型複雜度並提升泛化能力。
+          </p>
+        </div>
+
+        <!-- Comparison Table Card -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
+            <h3 class="font-bold text-slate-800 text-lg">三大迴歸模型特性對比表</h3>
+            <span class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">點擊表格列直接進入模型實驗室</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <th class="py-3.5 px-5 font-semibold whitespace-nowrap">模型名稱</th>
+                  <th class="py-3.5 px-4 font-semibold whitespace-nowrap">損失函數 (Objective)</th>
+                  <th class="py-3.5 px-4 font-semibold whitespace-nowrap">懲罰項類型</th>
+                  <th class="py-3.5 px-4 font-semibold whitespace-nowrap">特徵選擇能力</th>
+                  <th class="py-3.5 px-4 font-semibold whitespace-nowrap">多重共線性</th>
+                  <th class="py-3.5 px-4 font-semibold whitespace-nowrap">核心超參數</th>
+                  <th class="py-3.5 px-5 font-semibold min-w-[200px]">適用場景</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                <tr class="hover:bg-blue-50/50 transition-colors cursor-pointer" onclick="switchTab('linear')">
+                  <td class="py-4 px-5 font-semibold text-blue-700 whitespace-nowrap">線性迴歸 (OLS)</td>
+                  <td class="py-4 px-4 font-mono text-xs text-slate-700 whitespace-nowrap">MSE</td>
+                  <td class="py-4 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600">無</span></td>
+                  <td class="py-4 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-700">無</span></td>
+                  <td class="py-4 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-700">差 (權重震盪)</span></td>
+                  <td class="py-4 px-4 font-mono text-xs text-slate-600">無 (或階數)</td>
+                  <td class="py-4 px-5 text-slate-600">特徵少、無共線性、追求無偏估計與基準模型</td>
+                </tr>
+                <tr class="hover:bg-indigo-50/50 transition-colors cursor-pointer" onclick="switchTab('ridge')">
+                  <td class="py-4 px-5 font-semibold text-indigo-700 whitespace-nowrap">Ridge 迴歸 (L2)</td>
+                  <td class="py-4 px-4 font-mono text-xs text-slate-700 whitespace-nowrap">MSE + α Σw<sub>j</sub>²</td>
+                  <td class="py-4 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium bg-indigo-100 text-indigo-700">L2 範數平方</span></td>
+                  <td class="py-4 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-700">無 (趨近於 0)</span></td>
+                  <td class="py-4 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700">極佳 (平滑縮放)</span></td>
+                  <td class="py-4 px-4 font-mono text-xs text-slate-600">α (alpha)</td>
+                  <td class="py-4 px-5 text-slate-600">多數特徵皆有貢獻、存在多重共線性、抑制過擬合</td>
+                </tr>
+                <tr class="hover:bg-emerald-50/50 transition-colors cursor-pointer" onclick="switchTab('lasso')">
+                  <td class="py-4 px-5 font-semibold text-emerald-700 whitespace-nowrap">Lasso 迴歸 (L1)</td>
+                  <td class="py-4 px-4 font-mono text-xs text-slate-700 whitespace-nowrap">MSE + α Σ|w<sub>j</sub>|</td>
+                  <td class="py-4 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700">L1 絕對值</span></td>
+                  <td class="py-4 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-700">強 (精確歸零)</span></td>
+                  <td class="py-4 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-700">佳 (挑一留存)</span></td>
+                  <td class="py-4 px-4 font-mono text-xs text-slate-600">α (alpha)</td>
+                  <td class="py-4 px-5 text-slate-600">高維度稀疏資料、需要自動特徵選擇與簡潔模型</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- L1 vs L2 Geometry Interactive Canvas -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-800 text-lg">L1 vs L2 幾何直覺圖解（為什麼 Lasso 會讓權重歸零？）</h3>
+              <p class="text-xs text-slate-500 mt-0.5">拖曳下方「約束半徑 / 懲罰強度」滑桿，觀察誤差等高線與 L1 菱形 vs L2 圓形的切點位置！</p>
+            </div>
+            <button onclick="switchTab('arena')" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold shadow-xs transition-colors">
+              前往三模型同台對決 →
+            </button>
+          </div>
+          <div class="p-6 space-y-5">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <!-- L2 Circle Canvas -->
+              <div class="flex flex-col">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-sm font-bold text-indigo-700">Ridge (L2)：圓形約束區域 (w₁² + w₂² ≤ t²)</span>
+                  <span id="geom-l2-sol" class="font-mono text-xs bg-indigo-50 text-indigo-700 px-2.5 py-1 rounded-lg">w = (0.00, 0.00)</span>
+                </div>
+                <div class="w-full aspect-square max-h-[320px] rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+                  <canvas id="geom-canvas-l2" class="w-full h-full block"></canvas>
+                </div>
+                <p class="text-xs text-slate-500 mt-2 leading-relaxed">圓形邊界平滑無尖角，誤差橢圓等高線與圓的切點幾乎不會剛好落在座標軸上，因此權重會縮小但<strong>不會精確為 0</strong>。</p>
+              </div>
+              <!-- L1 Diamond Canvas -->
+              <div class="flex flex-col">
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-sm font-bold text-emerald-700">Lasso (L1)：菱形約束區域 (|w₁| + |w₂| ≤ t)</span>
+                  <span id="geom-l1-sol" class="font-mono text-xs bg-emerald-50 text-emerald-700 px-2.5 py-1 rounded-lg">w = (0.00, 0.00)</span>
+                </div>
+                <div class="w-full aspect-square max-h-[320px] rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+                  <canvas id="geom-canvas-l1" class="w-full h-full block"></canvas>
+                </div>
+                <p class="text-xs text-slate-500 mt-2 leading-relaxed">菱形在座標軸上有四個突出的<strong>尖角</strong>，等高線極容易先撞到座標軸上的頂點，使其中一個權重<strong>精確歸零</strong>，達成特徵選擇！</p>
+              </div>
+            </div>
+
+            <!-- Geometry Slider -->
+            <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center gap-4">
+              <div class="flex-1">
+                <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                  <span>約束區域大小 t（向左縮小 = 懲罰強度 α 增強）</span>
+                  <span id="geom-radius-val" class="font-mono text-indigo-700">t = 1.15</span>
+                </div>
+                <input id="geom-radius-slider" type="range" min="0.35" max="2.10" step="0.05" value="1.15" class="w-full" />
+              </div>
+              <div class="text-xs text-slate-500 sm:w-64">
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-rose-500 mr-1"></span> 紅點：無約束 OLS 最佳解<br/>
+                <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-500 mr-1"></span> 橘點：正則化後最佳切點
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 2. DYNAMIC MODEL VIEW (Linear / Ridge / Lasso) ==================== -->
+      <section id="view-model" class="hidden space-y-6">
+        <!-- Model Header -->
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-slate-200">
+          <div>
+            <div class="flex items-center gap-2 text-indigo-600 text-xs font-bold uppercase tracking-wider mb-1">
+              <span id="model-badge">Regression Model</span>
+            </div>
+            <h2 id="model-title" class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">模型名稱</h2>
+            <p id="model-subtitle" class="text-slate-500 text-sm mt-1">模型簡介</p>
+          </div>
+          <button onclick="switchTab('overview')" class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors shadow-xs">
+            ← 返回總覽比較
+          </button>
+        </div>
+
+        <!-- 1. 核心原理與數學直覺 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+          <div class="flex items-center gap-2.5 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-sm">1</div>
+            <h3 class="text-lg font-bold text-slate-800">核心原理與數學公式</h3>
+          </div>
+          <div id="model-theory" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"></div>
+        </div>
+
+        <!-- 2. 互動式視覺化實驗室 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
+            <div class="flex items-center gap-2.5">
+              <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-sm">2</div>
+              <div>
+                <h3 class="text-lg font-bold text-slate-800 leading-tight">2D 迴歸互動實驗室</h3>
+                <p class="text-xs text-slate-500">左鍵點擊新增點，右鍵或點擊現有點移除；調整階數與 α 即時觀察擬合曲線與權重</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="regenerateNoise()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:border-indigo-400 hover:text-indigo-600 transition-colors">
+                重新產生雜訊
+              </button>
+              <button onclick="clearPoints()" class="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-600 hover:bg-rose-100 transition-colors">
+                清除畫布
+              </button>
+            </div>
+          </div>
+
+          <div class="p-5 sm:p-6 space-y-6">
+            <!-- Metrics Row -->
+            <div id="metrics-grid" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
+              <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-slate-500">R² (決定係數)</div>
+                <div id="metric-r2" class="text-lg font-bold font-mono text-indigo-700 mt-0.5">--</div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-slate-500">MSE (均方誤差)</div>
+                <div id="metric-mse" class="text-lg font-bold font-mono text-slate-800 mt-0.5">--</div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-slate-500">RMSE</div>
+                <div id="metric-rmse" class="text-lg font-bold font-mono text-slate-800 mt-0.5">--</div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200/80 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-slate-500">MAE</div>
+                <div id="metric-mae" class="text-lg font-bold font-mono text-slate-800 mt-0.5">--</div>
+              </div>
+              <div id="metric-extra-1" class="hidden bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-3">
+                <div class="text-[11px] font-semibold text-indigo-700">非零特徵數</div>
+                <div id="metric-nonzero" class="text-lg font-bold font-mono text-indigo-800 mt-0.5">--</div>
+              </div>
+              <div id="metric-extra-2" class="hidden bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-3">
+                <div id="metric-norm-label" class="text-[11px] font-semibold text-emerald-700">權重範數</div>
+                <div id="metric-norm" class="text-lg font-bold font-mono text-emerald-800 mt-0.5">--</div>
+              </div>
+            </div>
+
+            <!-- Canvas + Controls -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <!-- Left: Canvas -->
+              <div class="lg:col-span-7 flex flex-col">
+                <div class="relative w-full aspect-[4/3] rounded-2xl overflow-hidden border-2 border-slate-200 bg-white shadow-inner cursor-crosshair select-none touch-none">
+                  <canvas id="reg-canvas" class="w-full h-full block"></canvas>
+                  <div class="pointer-events-none absolute bottom-2 right-3 text-[11px] font-mono font-semibold text-slate-400 bg-white/80 px-1.5 py-0.5 rounded">特徵 X</div>
+                  <div class="pointer-events-none absolute top-2 left-3 text-[11px] font-mono font-semibold text-slate-400 bg-white/80 px-1.5 py-0.5 rounded">目標 Y</div>
+                </div>
+                <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 px-1">
+                  <div class="flex flex-wrap items-center gap-4">
+                    <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-800 border-2 border-white shadow-xs"></span> 資料點</span>
+                    <span id="legend-main-curve" class="flex items-center gap-1.5"><span class="w-5 h-1 rounded bg-blue-600"></span> 迴歸曲線</span>
+                    <span id="legend-ols-ref" class="hidden items-center gap-1.5"><span class="w-5 h-0.5 border-t-2 border-dashed border-slate-400"></span> OLS 參考線</span>
+                  </div>
+                  <span id="point-count-display" class="font-mono text-slate-400">共 0 個資料點</span>
+                </div>
+              </div>
+
+              <!-- Right: Controls & Coefficients -->
+              <div class="lg:col-span-5 flex flex-col gap-4">
+                <!-- Preset Datasets -->
+                <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">預設資料集</label>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button onclick="loadDataset('linear')" class="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700 transition-colors">線性趨勢</button>
+                    <button onclick="loadDataset('outliers')" class="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700 transition-colors">含離群值</button>
+                    <button onclick="loadDataset('sine')" class="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700 transition-colors">正弦波 (過擬合)</button>
+                    <button onclick="loadDataset('small')" class="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:border-indigo-400 hover:text-indigo-700 transition-colors">高雜訊少樣本</button>
+                  </div>
+                </div>
+
+                <!-- Hyperparameters -->
+                <div class="bg-indigo-50/60 rounded-xl p-4 border border-indigo-100 space-y-4">
+                  <label class="block text-xs font-bold uppercase tracking-wider text-indigo-700">超參數與視覺化設定</label>
+                  <div id="hyperparams-container" class="space-y-4"></div>
+                </div>
+
+                <!-- Live Coefficient Bar Chart -->
+                <div class="bg-white rounded-xl p-4 border border-slate-200 flex-1">
+                  <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-600">即時特徵權重 (標準化係數)</span>
+                    <span id="intercept-display" class="font-mono text-[11px] text-slate-500">w₀ = 0.00</span>
+                  </div>
+                  <div id="coef-chart" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. 優點與缺點分析 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+          <div class="flex items-center gap-2.5 mb-4">
+            <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-sm">3</div>
+            <h3 class="text-lg font-bold text-slate-800">優點、缺點與常見應用場景</h3>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-5">
+              <h4 class="font-bold text-emerald-800 flex items-center gap-2 mb-3 text-sm">
+                <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                優點 (Pros)
+              </h4>
+              <ul id="model-pros" class="space-y-2 text-sm text-emerald-950/90 list-disc list-inside"></ul>
+            </div>
+            <div class="rounded-xl bg-rose-50/70 border border-rose-200/80 p-5">
+              <h4 class="font-bold text-rose-800 flex items-center gap-2 mb-3 text-sm">
+                <svg class="w-5 h-5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                缺點 (Cons)
+              </h4>
+              <ul id="model-cons" class="space-y-2 text-sm text-rose-950/90 list-disc list-inside"></ul>
+            </div>
+          </div>
+          <div class="mt-4 rounded-xl bg-slate-50 border border-slate-200/80 p-4">
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">常見應用場景</span>
+            <p id="model-usecases" class="text-sm text-slate-700 mt-1 leading-relaxed"></p>
+          </div>
+        </div>
+
+        <!-- 4. Python 程式碼展示 (scikit-learn) -->
+        <div class="bg-slate-900 rounded-2xl border border-slate-800 shadow-md overflow-hidden">
+          <div class="px-5 py-3.5 bg-slate-950/70 border-b border-slate-800 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+              <div class="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center font-bold text-xs">4</div>
+              <h3 class="text-sm font-bold text-slate-100">Python 程式碼展示 (scikit-learn Pipeline)</h3>
+            </div>
+            <button onclick="copyCode()" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+              <span id="copy-btn-text">複製程式碼</span>
+            </button>
+          </div>
+          <div class="p-5 overflow-x-auto">
+            <pre class="font-mono text-xs sm:text-sm leading-relaxed text-slate-200"><code id="model-code"></code></pre>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 3. ARENA VIEW (OLS vs Ridge vs Lasso) ==================== -->
+      <section id="view-arena" class="hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-4 border-b border-slate-200">
+          <div>
+            <div class="text-amber-600 text-xs font-bold uppercase tracking-wider mb-1">Bias-Variance Tradeoff Arena</div>
+            <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">三模型同台對決：OLS vs Ridge vs Lasso</h2>
+            <p class="text-slate-500 text-sm mt-1">在同一組訓練集 (75%) 與測試集 (25%) 上即時比較三條迴歸曲線、泛化誤差與多項式係數權重</p>
+          </div>
+          <button onclick="arenaRegenerate()" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition-colors">
+            重新隨機切分資料
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-6">
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Arena Canvas -->
+            <div class="lg:col-span-8 flex flex-col">
+              <div class="relative w-full aspect-[16/10] rounded-2xl overflow-hidden border-2 border-slate-200 bg-white shadow-inner">
+                <canvas id="arena-canvas" class="w-full h-full block"></canvas>
+              </div>
+              <div class="mt-3 flex flex-wrap items-center gap-4 text-xs text-slate-600 px-1">
+                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-800"></span> 訓練點 (Train)</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-white border-2 border-rose-500"></span> 測試點 (Test)</span>
+                <span class="flex items-center gap-1.5"><span class="w-5 h-0.5 border-t-2 border-dashed border-blue-500"></span> OLS</span>
+                <span class="flex items-center gap-1.5"><span class="w-5 h-1 rounded bg-indigo-600"></span> Ridge (L2)</span>
+                <span class="flex items-center gap-1.5"><span class="w-5 h-1 rounded bg-emerald-600"></span> Lasso (L1)</span>
+              </div>
+            </div>
+
+            <!-- Arena Controls -->
+            <div class="lg:col-span-4 space-y-4">
+              <div class="bg-slate-50 rounded-xl p-4 border border-slate-200/80">
+                <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">資料集選擇</label>
+                <div class="grid grid-cols-2 gap-2">
+                  <button onclick="loadArenaDataset('sine')" class="px-2.5 py-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:border-indigo-400">正弦波曲線</button>
+                  <button onclick="loadArenaDataset('small')" class="px-2.5 py-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:border-indigo-400">高雜訊少樣本</button>
+                  <button onclick="loadArenaDataset('outliers')" class="px-2.5 py-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:border-indigo-400">含離群值</button>
+                  <button onclick="loadArenaDataset('linear')" class="px-2.5 py-2 rounded-lg bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:border-indigo-400">線性趨勢</button>
+                </div>
+              </div>
+
+              <div class="bg-indigo-50/60 rounded-xl p-4 border border-indigo-100 space-y-4">
+                <div>
+                  <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                    <span>多項式階數 (Degree)</span>
+                    <span id="arena-deg-val" class="font-mono text-indigo-700">7</span>
+                  </div>
+                  <input id="arena-deg" type="range" min="1" max="9" step="1" value="7" class="w-full" oninput="updateArena()" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs font-semibold text-indigo-800 mb-1.5">
+                    <span>Ridge 懲罰強度 (α)</span>
+                    <span id="arena-ridge-val" class="font-mono text-indigo-700">0.100</span>
+                  </div>
+                  <input id="arena-ridge-alpha" type="range" min="-3" max="1.5" step="0.1" value="-1" class="w-full" oninput="updateArena()" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs font-semibold text-emerald-800 mb-1.5">
+                    <span>Lasso 懲罰強度 (α)</span>
+                    <span id="arena-lasso-val" class="font-mono text-emerald-700">0.032</span>
+                  </div>
+                  <input id="arena-lasso-alpha" type="range" min="-3" max="0.5" step="0.1" value="-1.5" class="w-full" oninput="updateArena()" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Arena Metrics Comparison Table -->
+          <div class="overflow-x-auto rounded-xl border border-slate-200">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <th class="py-3 px-4 font-semibold">模型</th>
+                  <th class="py-3 px-4 font-semibold">訓練 MSE</th>
+                  <th class="py-3 px-4 font-semibold">測試 MSE (泛化指標)</th>
+                  <th class="py-3 px-4 font-semibold">訓練 R²</th>
+                  <th class="py-3 px-4 font-semibold">測試 R²</th>
+                  <th class="py-3 px-4 font-semibold">非零係數數</th>
+                </tr>
+              </thead>
+              <tbody id="arena-metrics-body" class="divide-y divide-slate-100 font-mono text-xs sm:text-sm"></tbody>
+            </table>
+          </div>
+
+          <!-- Arena Coefficients Comparison Table -->
+          <div>
+            <h4 class="text-sm font-bold text-slate-800 mb-2.5">各次方項標準化權重對比表 (w₁ ~ w<sub>d</sub>)</h4>
+            <div class="overflow-x-auto rounded-xl border border-slate-200">
+              <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead id="arena-coef-head" class="bg-slate-50 text-slate-600 border-b border-slate-200"></thead>
+                <tbody id="arena-coef-body" class="divide-y divide-slate-100 font-mono"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Hidden textarea for safe clipboard copying -->
+  <textarea id="clipboard-helper" class="fixed -top-96 left-0 opacity-0 pointer-events-none" aria-hidden="true"></textarea>
+
+  <script>
+    // =========================================================================
+    // 1. MODEL CONTENT DEFINITIONS (Traditional Chinese)
+    // =========================================================================
+    const MODELS = {
+      linear: {
+        title: '線性迴歸 (Linear Regression / OLS)',
+        subtitle: '以最小平方法尋找誤差平方和最小的線性或多項式擬合曲線',
+        badge: '基礎迴歸模型 • 最小平方法',
+        defaultDataset: 'linear',
+        color: '#2563eb',
+        theoryHtml: `
+          <div class="lg:col-span-7 space-y-3 text-sm text-slate-600 leading-relaxed">
+            <p><strong>普通最小平方法 (Ordinary Least Squares, OLS)</strong> 是統計與機器學習中最經典的迴歸方法。它假設目標值 <code>y</code> 與特徵 <code>x</code> 之間存在線性關係（透過多項式擴展 <code>x, x², ..., xᵈ</code> 亦可擬合曲線）。</p>
+            <p>OLS 的目標是最小化所有資料點的<strong>殘差平方和 (Residual Sum of Squares)</strong>。當多項式階數過高時，OLS 為了完美穿過每個訓練點，係數 <code>w</code> 會變得極大且正負劇烈震盪，導致嚴重的<strong>過擬合 (Overfitting)</strong>。</p>
+          </div>
+          <div class="lg:col-span-5 bg-slate-900 text-slate-100 rounded-xl p-4 font-mono text-xs sm:text-sm space-y-3">
+            <div>
+              <div class="text-blue-400 text-[11px] font-sans font-semibold mb-1">目標損失函數 (MSE)</div>
+              <div class="bg-slate-800/80 rounded-lg px-3 py-2 text-center">J(w) = (1 / 2n) Σ (y<sub>i</sub> - ŷ<sub>i</sub>)²</div>
+            </div>
+            <div>
+              <div class="text-blue-400 text-[11px] font-sans font-semibold mb-1">正規方程閉式解 (Normal Equation)</div>
+              <div class="bg-slate-800/80 rounded-lg px-3 py-2 text-center">w = (X<sup>T</sup> X)<sup>-1</sup> X<sup>T</sup> y</div>
+            </div>
+          </div>
+        `,
+        pros: [
+          '模型極為簡潔、訓練速度極快，且具有解析閉式解。',
+          '高度可解釋性：每個係數直接代表該特徵每增加一單位對預測值的影響。',
+          '在資料量充足且特徵線性獨立時，是最佳無偏估計量 (BLUE)。'
+        ],
+        cons: [
+          '對離群值 (Outliers) 非常敏感，因為誤差經過平方會被大幅放大。',
+          '當特徵間存在高度共線性或階數過高時，權重容易爆炸並嚴重過擬合。',
+          '不具備自動特徵選擇能力。'
+        ],
+        useCases: '房價與租金趨勢預估、廣告預算與銷售額線性關係分析、科學實驗數據擬合、所有迴歸任務的基準模型 (Baseline)。',
+        code: `import numpy as np
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler, PolynomialFeatures
+from sklearn.linear_model import LinearRegression
+from sklearn.metrics import mean_squared_error, r2_score
+
+# 1. 建立模擬資料
+np.random.seed(42)
+X = np.linspace(-1, 1, 40).reshape(-1, 1)
+y = 1.5 * X.ravel() + 0.3 + np.random.normal(0, 0.2, size=40)
+
+# 2. 建立多項式線性迴歸 Pipeline (標準化 + OLS)
+model = make_pipeline(
+    PolynomialFeatures(degree=1, include_bias=False),
+    StandardScaler(),
+    LinearRegression()
+)
+model.fit(X, y)
+
+# 3. 預測與評估
+y_pred = model.predict(X)
+print(f"R² 分數: {r2_score(y, y_pred):.4f}")
+print(f"MSE 誤差: {mean_squared_error(y, y_pred):.4f}")`
+      },
+
+      ridge: {
+        title: 'Ridge 迴歸 (L2 正則化)',
+        subtitle: '在損失函數中加入權重平方和懲罰項，平滑壓縮係數以克服過擬合與多重共線性',
+        badge: 'L2 正則化 • 權重衰減',
+        defaultDataset: 'sine',
+        color: '#4f46e5',
+        theoryHtml: `
+          <div class="lg:col-span-7 space-y-3 text-sm text-slate-600 leading-relaxed">
+            <p><strong>Ridge 迴歸（嶺迴歸）</strong>在 OLS 的損失函數中加入了 <strong>L2 懲罰項</strong>（所有特徵權重的平方和，但不懲罰截距項 <code>w₀</code>）。超參數 <code>α (alpha)</code> 控制懲罰力道：<code>α = 0</code> 時退化為 OLS；<code>α</code> 越大，權重被壓縮得越接近 0，曲線越平滑。</p>
+            <p>從矩陣角度來看，Ridge 在 <code>XᵀX</code> 的對角線上加上 <code>αI</code>，確保矩陣永遠可逆，因此特別擅長解決特徵間高度相關（<strong>多重共線性</strong>）的問題。</p>
+          </div>
+          <div class="lg:col-span-5 bg-slate-900 text-slate-100 rounded-xl p-4 font-mono text-xs sm:text-sm space-y-3">
+            <div>
+              <div class="text-indigo-400 text-[11px] font-sans font-semibold mb-1">Ridge 損失函數 (MSE + L2)</div>
+              <div class="bg-slate-800/80 rounded-lg px-3 py-2 text-center">J(w) = (1 / 2n) Σ (y<sub>i</sub> - ŷ<sub>i</sub>)² + (α / 2) Σ w<sub>j</sub>²</div>
+            </div>
+            <div>
+              <div class="text-indigo-400 text-[11px] font-sans font-semibold mb-1">解析解 (不懲罰截距)</div>
+              <div class="bg-slate-800/80 rounded-lg px-3 py-2 text-center">w = (X<sup>T</sup> X + nα I)<sup>-1</sup> X<sup>T</sup> y</div>
+            </div>
+          </div>
+        `,
+        pros: [
+          '有效抑制高次方多項式的過擬合，大幅降低模型變異數 (Variance)。',
+          '完美解決多重共線性問題，讓相關特徵共同分攤權重，數值極為穩定。',
+          '仍具有解析閉式解，計算速度快。'
+        ],
+        cons: [
+          '只會將權重壓縮至「趨近於 0」，不會精確歸零，因此無法進行自動特徵選擇。',
+          '對特徵尺度敏感，訓練前「必須」進行標準化 (StandardScaler)。',
+          '需要透過交叉驗證挑選合適的超參數 α。'
+        ],
+        useCases: '金融多因子定價模型、特徵間高度相關的經濟指標預測、樣本數少於特徵數的基因表現分析。',
+        code: `import numpy as np
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler, PolynomialFeatures
+from sklearn.linear_model import Ridge
+from sklearn.metrics import mean_squared_error, r2_score
+
+# 1. 建立正弦波雜訊資料 (展示高階多項式過擬合)
+np.random.seed(42)
+X = np.linspace(-1, 1, 30).reshape(-1, 1)
+y = np.sin(np.pi * X.ravel()) + np.random.normal(0, 0.2, size=30)
+
+# 2. 建立 Ridge 迴歸 Pipeline (必須先標準化!)
+model = make_pipeline(
+    PolynomialFeatures(degree=7, include_bias=False),
+    StandardScaler(),
+    Ridge(alpha=0.1)
+)
+model.fit(X, y)
+
+# 3. 檢視係數與評估指標
+y_pred = model.predict(X)
+coefs = model.named_steps["ridge"].coef_
+print(f"R² 分數: {r2_score(y, y_pred):.4f}")
+print(f"MSE 誤差: {mean_squared_error(y, y_pred):.4f}")
+print(f"L2 權重範數: {np.linalg.norm(coefs):.4f}")`
+      },
+
+      lasso: {
+        title: 'Lasso 迴歸 (L1 正則化)',
+        subtitle: '透過 L1 絕對值懲罰與軟閾值機制，自動將不重要特徵權重歸零的稀疏模型',
+        badge: 'L1 正則化 • 自動特徵選擇',
+        defaultDataset: 'sine',
+        color: '#059669',
+        theoryHtml: `
+          <div class="lg:col-span-7 space-y-3 text-sm text-slate-600 leading-relaxed">
+            <p><strong>Lasso (Least Absolute Shrinkage and Selection Operator)</strong> 使用 <strong>L1 範數</strong>（權重絕對值總和）作為懲罰項。由於絕對值函數在 0 點不可微，Lasso 通常採用<strong>座標下降法 (Coordinate Descent)</strong> 搭配<strong>軟閾值函數 (Soft Thresholding)</strong> 逐一更新權重。</p>
+            <p>當某個特徵對降低誤差的貢獻小於門檻 <code>α</code> 時，軟閾值會將其權重<strong>精確壓縮為 0</strong>，藉此自動剔除多餘特徵，產生簡潔且具高解釋性的「稀疏模型 (Sparse Model)」。</p>
+          </div>
+          <div class="lg:col-span-5 bg-slate-900 text-slate-100 rounded-xl p-4 font-mono text-xs sm:text-sm space-y-3">
+            <div>
+              <div class="text-emerald-400 text-[11px] font-sans font-semibold mb-1">Lasso 損失函數 (MSE + L1)</div>
+              <div class="bg-slate-800/80 rounded-lg px-3 py-2 text-center">J(w) = (1 / 2n) Σ (y<sub>i</sub> - ŷ<sub>i</sub>)² + α Σ |w<sub>j</sub>|</div>
+            </div>
+            <div>
+              <div class="text-emerald-400 text-[11px] font-sans font-semibold mb-1">軟閾值運算子 (Soft Thresholding)</div>
+              <div class="bg-slate-800/80 rounded-lg px-3 py-2 text-center">S(ρ, α) = sign(ρ) · max(0, |ρ| - α)</div>
+            </div>
+          </div>
+        `,
+        pros: [
+          '具備內建的「自動特徵選擇」能力，能將無關或冗餘特徵權重精確歸零。',
+          '產出的稀疏模型更容易解釋，且能減少推論時的特徵計算量。',
+          '同樣能有效防止高階多項式與高維資料的過擬合。'
+        ],
+        cons: [
+          '當一組特徵高度相關時，Lasso 傾向只隨機保留其中一個，其餘歸零（穩定性不如 Ridge）。',
+          '沒有解析閉式解，需透過座標下降等迭代演算法求解。',
+          '同樣必須在訓練前進行特徵標準化。'
+        ],
+        useCases: '高維度生物標記篩選、行銷關鍵驅動因子萃取、需要精簡特徵數量的實務部署系統。',
+        code: `import numpy as np
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler, PolynomialFeatures
+from sklearn.linear_model import Lasso
+from sklearn.metrics import mean_squared_error, r2_score
+
+# 1. 建立正弦波雜訊資料
+np.random.seed(42)
+X = np.linspace(-1, 1, 30).reshape(-1, 1)
+y = np.sin(np.pi * X.ravel()) + np.random.normal(0, 0.2, size=30)
+
+# 2. 建立 Lasso 迴歸 Pipeline (座標下降法)
+model = make_pipeline(
+    PolynomialFeatures(degree=7, include_bias=False),
+    StandardScaler(),
+    Lasso(alpha=0.03, max_iter=5000)
+)
+model.fit(X, y)
+
+# 3. 檢視稀疏係數與評估指標
+y_pred = model.predict(X)
+coefs = model.named_steps["lasso"].coef_
+print(f"R² 分數: {r2_score(y, y_pred):.4f}")
+print(f"非零特徵數: {np.sum(np.abs(coefs) > 1e-6)} / {len(coefs)}")
+print(f"係數向量: {np.round(coefs, 3)}")`
+      }
+    };
+
+    // =========================================================================
+    // 2. GLOBAL STATE
+    // =========================================================================
+    let currentTab = 'overview';
+    let currentDatasetType = 'linear';
+    let points = []; // Array of { x: [-1, 1], y: [-1, 1] }
+
+    const params = {
+      linear: { degree: 1, showResiduals: true, showBoxes: false },
+      ridge: { degree: 7, logAlpha: -1.0 },   // alpha = 10^logAlpha
+      lasso: { degree: 7, logAlpha: -1.5 }
+    };
+
+    // Arena State
+    let arenaDatasetType = 'sine';
+    let arenaTrain = [];
+    let arenaTest = [];
+
+    // =========================================================================
+    // 3. MATH & PURE JS REGRESSION SOLVERS (Standardized Polynomial Features)
+    // =========================================================================
+    function randn() {
+      let u = 0, v = 0;
+      while (u === 0) u = Math.random();
+      while (v === 0) v = Math.random();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    // Build standardized polynomial feature matrix Z (n x d), means, stds, and yMean
+    function buildStandardizedPoly(data, degree) {
+      const n = data.length;
+      const d = degree;
+      const raw = Array.from({ length: n }, () => new Float64Array(d));
+      for (let i = 0; i < n; i++) {
+        let xp = 1;
+        for (let j = 0; j < d; j++) {
+          xp *= data[i].x;
+          raw[i][j] = xp;
+        }
+      }
+
+      const means = new Float64Array(d);
+      const stds = new Float64Array(d);
+      for (let j = 0; j < d; j++) {
+        let sum = 0;
+        for (let i = 0; i < n; i++) sum += raw[i][j];
+        means[j] = sum / n;
+        let sq = 0;
+        for (let i = 0; i < n; i++) {
+          const diff = raw[i][j] - means[j];
+          sq += diff * diff;
+        }
+        const s = Math.sqrt(sq / n);
+        stds[j] = s > 1e-8 ? s : 1.0;
+      }
+
+      const Z = Array.from({ length: n }, () => new Float64Array(d));
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < d; j++) {
+          Z[i][j] = (raw[i][j] - means[j]) / stds[j];
+        }
+      }
+
+      let ySum = 0;
+      for (let i = 0; i < n; i++) ySum += data[i].y;
+      const yMean = ySum / n;
+      const yc = new Float64Array(n);
+      for (let i = 0; i < n; i++) yc[i] = data[i].y - yMean;
+
+      return { Z, yc, yMean, means, stds, n, d };
+    }
+
+    // Gaussian elimination with partial pivoting for A w = b
+    function solveLinearSystem(A, b) {
+      const d = b.length;
+      const M = A.map((row, i) => [...row, b[i]]);
+
+      for (let col = 0; col < d; col++) {
+        let maxRow = col;
+        for (let r = col + 1; r < d; r++) {
+          if (Math.abs(M[r][col]) > Math.abs(M[maxRow][col])) maxRow = r;
+        }
+        [M[col], M[maxRow]] = [M[maxRow], M[col]];
+
+        const pivot = M[col][col];
+        if (Math.abs(pivot) < 1e-12) continue;
+
+        for (let r = col + 1; r < d; r++) {
+          const factor = M[r][col] / pivot;
+          for (let c = col; c <= d; c++) {
+            M[r][c] -= factor * M[col][c];
+          }
+        }
+      }
+
+      const w = new Float64Array(d);
+      for (let r = d - 1; r >= 0; r--) {
+        let sum = M[r][d];
+        for (let c = r + 1; c < d; c++) sum -= M[r][c] * w[c];
+        w[r] = Math.abs(M[r][r]) > 1e-12 ? sum / M[r][r] : 0;
+      }
+      return w;
+    }
+
+    function createPredictor(w, prep) {
+      return (x) => {
+        let pred = prep.yMean;
+        let xp = 1;
+        for (let j = 0; j < prep.d; j++) {
+          xp *= x;
+          pred += w[j] * ((xp - prep.means[j]) / prep.stds[j]);
+        }
+        return pred;
+      };
+    }
+
+    // OLS Solver
+    function fitOLS(data, degree) {
+      if (data.length < 2) return null;
+      const prep = buildStandardizedPoly(data, degree);
+      const { Z, yc, n, d } = prep;
+
+      const XtX = Array.from({ length: d }, () => new Float64Array(d));
+      const Xty = new Float64Array(d);
+      for (let i = 0; i < d; i++) {
+        for (let j = i; j < d; j++) {
+          let sum = 0;
+          for (let k = 0; k < n; k++) sum += Z[k][i] * Z[k][j];
+          XtX[i][j] = sum;
+          XtX[j][i] = sum;
+        }
+        XtX[i][i] += 1e-9; // Numerical stability
+        let s = 0;
+        for (let k = 0; k < n; k++) s += Z[k][i] * yc[k];
+        Xty[i] = s;
+      }
+
+      const w = solveLinearSystem(XtX, Xty);
+      return { w, intercept: prep.yMean, predict: createPredictor(w, prep) };
+    }
+
+    // Ridge Solver: (Z^T Z + n * alpha * I) w = Z^T yc
+    function fitRidge(data, degree, alpha) {
+      if (data.length < 2) return null;
+      const prep = buildStandardizedPoly(data, degree);
+      const { Z, yc, n, d } = prep;
+
+      const XtX = Array.from({ length: d }, () => new Float64Array(d));
+      const Xty = new Float64Array(d);
+      for (let i = 0; i < d; i++) {
+        for (let j = i; j < d; j++) {
+          let sum = 0;
+          for (let k = 0; k < n; k++) sum += Z[k][i] * Z[k][j];
+          XtX[i][j] = sum;
+          XtX[j][i] = sum;
+        }
+        XtX[i][i] += n * alpha + 1e-9;
+        let s = 0;
+        for (let k = 0; k < n; k++) s += Z[k][i] * yc[k];
+        Xty[i] = s;
+      }
+
+      const w = solveLinearSystem(XtX, Xty);
+      return { w, intercept: prep.yMean, predict: createPredictor(w, prep) };
+    }
+
+    // Lasso Solver: Coordinate Descent with Soft Thresholding
+    function softThreshold(rho, alpha) {
+      if (rho > alpha) return rho - alpha;
+      if (rho < -alpha) return rho + alpha;
+      return 0;
+    }
+
+    function fitLasso(data, degree, alpha) {
+      if (data.length < 2) return null;
+      const prep = buildStandardizedPoly(data, degree);
+      const { Z, yc, n, d } = prep;
+
+      const w = new Float64Array(d);
+      const maxIter = 400;
+      const tol = 1e-6;
+
+      // Precompute column squared norms / n
+      const colNorm = new Float64Array(d);
+      for (let j = 0; j < d; j++) {
+        let s = 0;
+        for (let i = 0; i < n; i++) s += Z[i][j] * Z[i][j];
+        colNorm[j] = s / n;
+      }
+
+      // Maintain current residual r = yc - Z w
+      const r = new Float64Array(yc);
+
+      for (let iter = 0; iter < maxIter; iter++) {
+        let maxDiff = 0;
+        for (let j = 0; j < d; j++) {
+          if (colNorm[j] < 1e-10) { w[j] = 0; continue; }
+          const oldW = w[j];
+          // Add back old contribution
+          let rho = 0;
+          for (let i = 0; i < n; i++) {
+            const rNoJ = r[i] + Z[i][j] * oldW;
+            rho += Z[i][j] * rNoJ;
+          }
+          rho /= n;
+          const newW = softThreshold(rho, alpha) / colNorm[j];
+          const diff = newW - oldW;
+          if (diff !== 0) {
+            for (let i = 0; i < n; i++) r[i] -= Z[i][j] * diff;
+            w[j] = newW;
+            if (Math.abs(diff) > maxDiff) maxDiff = Math.abs(diff);
+          }
+        }
+        if (maxDiff < tol) break;
+      }
+
+      return { w, intercept: prep.yMean, predict: createPredictor(w, prep) };
+    }
+
+    // Evaluate Regression Metrics
+    function computeMetrics(data, model) {
+      if (!model || data.length === 0) return { r2: NaN, mse: NaN, rmse: NaN, mae: NaN };
+      const n = data.length;
+      let mse = 0, mae = 0, yMean = 0;
+      for (let i = 0; i < n; i++) yMean += data[i].y;
+      yMean /= n;
+
+      let ssTot = 0, ssRes = 0;
+      for (let i = 0; i < n; i++) {
+        const pred = model.predict(data[i].x);
+        const err = data[i].y - pred;
+        mse += err * err;
+        mae += Math.abs(err);
+        ssRes += err * err;
+        ssTot += (data[i].y - yMean) * (data[i].y - yMean);
+      }
+      mse /= n;
+      mae /= n;
+      const rmse = Math.sqrt(mse);
+      const r2 = ssTot > 1e-10 ? 1 - ssRes / ssTot : 1;
+      return { r2, mse, rmse, mae };
+    }
+
+    // =========================================================================
+    // 4. DATASET GENERATORS
+    // =========================================================================
+    function generateDataset(type) {
+      const pts = [];
+      if (type === 'linear') {
+        for (let i = 0; i < 24; i++) {
+          const x = -0.85 + (i / 23) * 1.7 + randn() * 0.03;
+          const y = 0.65 * x + 0.05 + randn() * 0.14;
+          pts.push({ x, y });
+        }
+      } else if (type === 'outliers') {
+        for (let i = 0; i < 22; i++) {
+          const x = -0.85 + (i / 21) * 1.7;
+          let y = 0.55 * x - 0.05 + randn() * 0.1;
+          if (i === 4) y = 0.82;
+          if (i === 18) y = -0.78;
+          pts.push({ x, y });
+        }
+      } else if (type === 'sine') {
+        for (let i = 0; i < 22; i++) {
+          const x = -0.9 + (i / 21) * 1.8;
+          const y = 0.62 * Math.sin(Math.PI * x) + randn() * 0.14;
+          pts.push({ x, y });
+        }
+      } else if (type === 'small') {
+        for (let i = 0; i < 12; i++) {
+          const x = -0.85 + (i / 11) * 1.7 + randn() * 0.04;
+          const y = 0.45 * Math.sin(2.4 * x) + 0.25 * x + randn() * 0.22;
+          pts.push({ x, y });
+        }
+      }
+      pts.forEach(p => {
+        p.x = Math.max(-0.96, Math.min(0.96, p.x));
+        p.y = Math.max(-0.96, Math.min(0.96, p.y));
+      });
+      return pts;
+    }
+
+    function loadDataset(type) {
+      currentDatasetType = type;
+      points = generateDataset(type);
+      updateModelLab();
+    }
+
+    function regenerateNoise() {
+      points = generateDataset(currentDatasetType);
+      updateModelLab();
+    }
+
+    function clearPoints() {
+      points = [];
+      updateModelLab();
+    }
+
+    // =========================================================================
+    // 5. OVERVIEW: L1 vs L2 GEOMETRY INTERACTIVE VISUALIZATION
+    // =========================================================================
+    function renderGeometryDiagrams() {
+      const t = parseFloat(document.getElementById('geom-radius-slider').value);
+      document.getElementById('geom-radius-val').textContent = `t = ${t.toFixed(2)}`;
+
+      // Unconstrained OLS minimum at (w1*, w2*) = (1.6, 0.75) with tilted elliptical contours
+      const wStar = { x: 1.55, y: 0.72 };
+      // Quadratic form Q(w) = a(dx)^2 + 2b(dx)(dy) + c(dy)^2
+      const lossAt = (x, y) => {
+        const dx = x - wStar.x;
+        const dy = y - wStar.y;
+        return 1.0 * dx * dx + 0.55 * dx * dy + 2.4 * dy * dy;
+      };
+
+      // Find numerical optimum on L2 circle (x^2 + y^2 <= t^2)
+      let bestL2 = { x: wStar.x, y: wStar.y, loss: 0 };
+      if (Math.hypot(wStar.x, wStar.y) > t) {
+        bestL2.loss = Infinity;
+        for (let k = 0; k < 720; k++) {
+          const ang = (k / 720) * Math.PI * 2;
+          const x = t * Math.cos(ang);
+          const y = t * Math.sin(ang);
+          const l = lossAt(x, y);
+          if (l < bestL2.loss) bestL2 = { x, y, loss: l };
+        }
+      }
+
+      // Find numerical optimum on L1 diamond (|x| + |y| <= t)
+      let bestL1 = { x: wStar.x, y: wStar.y, loss: 0 };
+      if (Math.abs(wStar.x) + Math.abs(wStar.y) > t) {
+        bestL1.loss = Infinity;
+        const segs = [
+          [t, 0, 0, t], [0, t, -t, 0], [-t, 0, 0, -t], [0, -t, t, 0]
+        ];
+        for (const [x1, y1, x2, y2] of segs) {
+          for (let s = 0; s <= 200; s++) {
+            const frac = s / 200;
+            const x = x1 + (x2 - x1) * frac;
+            const y = y1 + (y2 - y1) * frac;
+            const l = lossAt(x, y);
+            if (l < bestL1.loss) bestL1 = { x, y, loss: l };
+          }
+        }
+      }
+
+      document.getElementById('geom-l2-sol').textContent = `w = (${bestL2.x.toFixed(2)}, ${bestL2.y.toFixed(2)})`;
+      const isZeroY = Math.abs(bestL1.y) < 0.02;
+      document.getElementById('geom-l1-sol').textContent = `w = (${bestL1.x.toFixed(2)}, ${isZeroY ? '0.00 ★' : bestL1.y.toFixed(2)})`;
+
+      drawGeomCanvas('geom-canvas-l2', 'l2', t, wStar, bestL2, lossAt);
+      drawGeomCanvas('geom-canvas-l1', 'l1', t, wStar, bestL1, lossAt);
+    }
+
+    function drawGeomCanvas(canvasId, mode, t, wStar, best, lossAt) {
+      const c = document.getElementById(canvasId);
+      if (!c) return;
+      const rect = c.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(180, Math.floor(rect.width));
+      const h = Math.max(180, Math.floor(rect.height));
+      c.width = w * dpr;
+      c.height = h * dpr;
+      const g = c.getContext('2d');
+      g.save();
+      g.scale(dpr, dpr);
+      g.clearRect(0, 0, w, h);
+
+      const scale = w / 5.0; // Range [-2.5, 2.5]
+      const toX = x => w / 2 + x * scale;
+      const toY = y => h / 2 - y * scale;
+
+      // Axes
+      g.strokeStyle = '#cbd5e1';
+      g.lineWidth = 1.2;
+      g.beginPath();
+      g.moveTo(0, h / 2); g.lineTo(w, h / 2);
+      g.moveTo(w / 2, 0); g.lineTo(w / 2, h);
+      g.stroke();
+
+      g.fillStyle = '#64748b';
+      g.font = '11px "JetBrains Mono", monospace';
+      g.fillText('w₁', w - 20, h / 2 - 6);
+      g.fillText('w₂', w / 2 + 6, 14);
+
+      // Constraint Region
+      g.beginPath();
+      if (mode === 'l2') {
+        g.arc(toX(0), toY(0), t * scale, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(79, 70, 229, 0.14)';
+        g.strokeStyle = '#4f46e5';
+      } else {
+        g.moveTo(toX(t), toY(0));
+        g.lineTo(toX(0), toY(t));
+        g.lineTo(toX(-t), toY(0));
+        g.lineTo(toX(0), toY(-t));
+        g.closePath();
+        g.fillStyle = 'rgba(5, 150, 105, 0.14)';
+        g.strokeStyle = '#059669';
+      }
+      g.lineWidth = 2.2;
+      g.fill();
+      g.stroke();
+
+      // Elliptical Error Contours around wStar
+      const levels = [0.08, 0.25, 0.6, 1.15, best.loss > 0.01 ? best.loss : 1.8];
+      levels.forEach((lvl, idx) => {
+        const isTangent = idx === levels.length - 1 && best.loss > 0.01;
+        g.beginPath();
+        let first = true;
+        for (let k = 0; k <= 180; k++) {
+          const ang = (k / 180) * Math.PI * 2;
+          const ux = Math.cos(ang), uy = Math.sin(ang);
+          const denom = 1.0 * ux * ux + 0.55 * ux * uy + 2.4 * uy * uy;
+          const r = Math.sqrt(lvl / denom);
+          const px = toX(wStar.x + r * ux);
+          const py = toY(wStar.y + r * uy);
+          if (first) { g.moveTo(px, py); first = false; }
+          else g.lineTo(px, py);
+        }
+        g.closePath();
+        g.strokeStyle = isTangent ? '#f59e0b' : 'rgba(225, 29, 72, 0.28)';
+        g.lineWidth = isTangent ? 2.2 : 1.2;
+        g.stroke();
+      });
+
+      // OLS optimum point
+      g.beginPath();
+      g.arc(toX(wStar.x), toY(wStar.y), 5, 0, Math.PI * 2);
+      g.fillStyle = '#e11d48';
+      g.fill();
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 1.5;
+      g.stroke();
+
+      // Regularized optimum point
+      g.beginPath();
+      g.arc(toX(best.x), toY(best.y), 6.5, 0, Math.PI * 2);
+      g.fillStyle = '#f59e0b';
+      g.fill();
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 2;
+      g.stroke();
+
+      g.restore();
+    }
+
+    // =========================================================================
+    // 6. MODEL LAB RENDERING & METRICS
+    // =========================================================================
+    function updateModelLab() {
+      if (!['linear', 'ridge', 'lasso'].includes(currentTab)) return;
+
+      document.getElementById('point-count-display').textContent = `共 ${points.length} 個資料點`;
+
+      const deg = params[currentTab].degree;
+      const olsModel = fitOLS(points, deg);
+      let mainModel = olsModel;
+
+      if (currentTab === 'ridge') {
+        const alpha = Math.pow(10, params.ridge.logAlpha);
+        mainModel = fitRidge(points, deg, alpha);
+      } else if (currentTab === 'lasso') {
+        const alpha = Math.pow(10, params.lasso.logAlpha);
+        mainModel = fitLasso(points, deg, alpha);
+      }
+
+      // Metrics
+      const m = computeMetrics(points, mainModel);
+      document.getElementById('metric-r2').textContent = isNaN(m.r2) ? '--' : m.r2.toFixed(3);
+      document.getElementById('metric-mse').textContent = isNaN(m.mse) ? '--' : m.mse.toFixed(4);
+      document.getElementById('metric-rmse').textContent = isNaN(m.rmse) ? '--' : m.rmse.toFixed(4);
+      document.getElementById('metric-mae').textContent = isNaN(m.mae) ? '--' : m.mae.toFixed(4);
+
+      const extra1 = document.getElementById('metric-extra-1');
+      const extra2 = document.getElementById('metric-extra-2');
+      if (currentTab === 'ridge' || currentTab === 'lasso') {
+        extra1.classList.remove('hidden');
+        extra2.classList.remove('hidden');
+        if (mainModel) {
+          const nz = Array.from(mainModel.w).filter(v => Math.abs(v) > 1e-5).length;
+          document.getElementById('metric-nonzero').textContent = `${nz} / ${mainModel.w.length}`;
+          if (currentTab === 'ridge') {
+            document.getElementById('metric-norm-label').textContent = 'L2 權重範數';
+            const l2 = Math.sqrt(Array.from(mainModel.w).reduce((a, b) => a + b * b, 0));
+            document.getElementById('metric-norm').textContent = l2.toFixed(3);
+          } else {
+            document.getElementById('metric-norm-label').textContent = 'L1 權重範數';
+            const l1 = Array.from(mainModel.w).reduce((a, b) => a + Math.abs(b), 0);
+            document.getElementById('metric-norm').textContent = l1.toFixed(3);
+          }
+        } else {
+          document.getElementById('metric-nonzero').textContent = '--';
+          document.getElementById('metric-norm').textContent = '--';
+        }
+      } else {
+        extra1.classList.add('hidden');
+        extra2.classList.add('hidden');
+      }
+
+      renderCoefChart(mainModel);
+      renderRegCanvas(mainModel, olsModel);
+    }
+
+    function renderCoefChart(model) {
+      const container = document.getElementById('coef-chart');
+      const interceptEl = document.getElementById('intercept-display');
+      if (!model) {
+        interceptEl.textContent = 'w₀ = --';
+        container.innerHTML = '<p class="text-xs text-slate-400">請至少新增 2 個資料點</p>';
+        return;
+      }
+
+      interceptEl.textContent = `w₀ = ${model.intercept.toFixed(3)}`;
+      const weights = Array.from(model.w);
+      const maxAbs = Math.max(0.5, ...weights.map(v => Math.abs(v)));
+
+      container.innerHTML = weights.map((val, idx) => {
+        const isZero = Math.abs(val) < 1e-5;
+        const pct = Math.min(100, (Math.abs(val) / maxAbs) * 100);
+        const barColor = isZero ? 'bg-slate-200' : (val >= 0 ? 'bg-indigo-500' : 'bg-rose-500');
+        const label = isZero && currentTab === 'lasso'
+          ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-bold text-[10px]">歸零 (0.00)</span>'
+          : `<span class="font-mono text-xs ${val >= 0 ? 'text-slate-700' : 'text-rose-600'}">${val >= 0 ? '+' : ''}${val.toFixed(3)}</span>`;
+        return `
+          <div class="flex items-center gap-2 text-xs">
+            <span class="w-8 font-mono font-semibold text-slate-500 shrink-0">x<sup>${idx + 1}</sup></span>
+            <div class="flex-1 h-3 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-full ${barColor} rounded-full transition-all duration-150" style="width: ${pct}%"></div>
+            </div>
+            <div class="w-20 text-right shrink-0">${label}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderRegCanvas(mainModel, olsModel) {
+      const canvas = document.getElementById('reg-canvas');
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(200, Math.floor(rect.width));
+      const h = Math.max(150, Math.floor(rect.height));
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const toX = nx => ((nx + 1) / 2) * w;
+      const toY = ny => ((1 - ny) / 2) * h;
+
+      // Grid
+      ctx.strokeStyle = '#f1f5f9';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 8; i++) {
+        ctx.beginPath();
+        ctx.moveTo((w / 8) * i, 0); ctx.lineTo((w / 8) * i, h);
+        ctx.moveTo(0, (h / 8) * i); ctx.lineTo(w, (h / 8) * i);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
+      ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      // OLS Squared Error Boxes & Residuals
+      if (currentTab === 'linear' && mainModel) {
+        if (params.linear.showBoxes) {
+          points.forEach(p => {
+            const predY = mainModel.predict(p.x);
+            const cx = toX(p.x), cy = toY(p.y), py = toY(predY);
+            const side = Math.abs(cy - py);
+            ctx.fillStyle = 'rgba(244, 63, 94, 0.14)';
+            ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+            ctx.lineWidth = 1;
+            const topY = Math.min(cy, py);
+            ctx.fillRect(cx, topY, side, side);
+            ctx.strokeRect(cx, topY, side, side);
+          });
+        }
+        if (params.linear.showResiduals) {
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.7)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          points.forEach(p => {
+            const predY = mainModel.predict(p.x);
+            ctx.beginPath();
+            ctx.moveTo(toX(p.x), toY(p.y));
+            ctx.lineTo(toX(p.x), toY(predY));
+            ctx.stroke();
+          });
+          ctx.setLineDash([]);
+        }
+      }
+
+      // Draw OLS Reference Curve (dashed) on Ridge / Lasso pages
+      if ((currentTab === 'ridge' || currentTab === 'lasso') && olsModel) {
+        drawCurve(ctx, olsModel, w, h, '#94a3b8', 2, [6, 5]);
+      }
+
+      // Draw Main Model Curve
+      if (mainModel) {
+        drawCurve(ctx, mainModel, w, h, MODELS[currentTab].color, 3, []);
+      }
+
+      // Draw Points
+      points.forEach(p => {
+        const cx = toX(p.x), cy = toY(p.y);
+        ctx.beginPath();
+        ctx.arc(cx, cy, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      });
+
+      ctx.restore();
+    }
+
+    function drawCurve(ctx, model, w, h, color, lineWidth, dash) {
+      const toX = nx => ((nx + 1) / 2) * w;
+      const toY = ny => ((1 - ny) / 2) * h;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lineWidth;
+      ctx.setLineDash(dash);
+      ctx.beginPath();
+      const steps = 160;
+      for (let i = 0; i <= steps; i++) {
+        const nx = -1 + (i / steps) * 2;
+        const ny = Math.max(-2.5, Math.min(2.5, model.predict(nx)));
+        const cx = toX(nx), cy = toY(ny);
+        if (i === 0) ctx.moveTo(cx, cy);
+        else ctx.lineTo(cx, cy);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // 7. HYPERPARAMETER CONTROLS BUILDER
+    // =========================================================================
+    function renderHyperparams(tab) {
+      const container = document.getElementById('hyperparams-container');
+      if (tab === 'linear') {
+        container.innerHTML = `
+          <div>
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+              <span>多項式階數 (Degree)</span>
+              <span id="val-deg" class="font-mono text-indigo-700">${params.linear.degree}</span>
+            </div>
+            <input type="range" min="1" max="9" step="1" value="${params.linear.degree}" class="w-full"
+              oninput="params.linear.degree=parseInt(this.value); document.getElementById('val-deg').textContent=this.value; updateModelLab();" />
+          </div>
+          <div class="flex flex-col gap-2 pt-1">
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input type="checkbox" ${params.linear.showResiduals ? 'checked' : ''} class="rounded text-indigo-600 focus:ring-indigo-500"
+                onchange="params.linear.showResiduals=this.checked; updateModelLab();" />
+              顯示殘差線 (Residuals)
+            </label>
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+              <input type="checkbox" ${params.linear.showBoxes ? 'checked' : ''} class="rounded text-indigo-600 focus:ring-indigo-500"
+                onchange="params.linear.showBoxes=this.checked; updateModelLab();" />
+              顯示平方誤差面積 (Squared Error Boxes)
+            </label>
+          </div>
+        `;
+      } else {
+        const p = params[tab];
+        const alphaVal = Math.pow(10, p.logAlpha);
+        const maxLog = tab === 'ridge' ? 1.5 : 0.5;
+        container.innerHTML = `
+          <div>
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+              <span>多項式階數 (Degree)</span>
+              <span id="val-deg" class="font-mono text-indigo-700">${p.degree}</span>
+            </div>
+            <input type="range" min="1" max="9" step="1" value="${p.degree}" class="w-full"
+              oninput="params['${tab}'].degree=parseInt(this.value); document.getElementById('val-deg').textContent=this.value; updateModelLab();" />
+          </div>
+          <div>
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+              <span>正則化強度 α (對數刻度)</span>
+              <span id="val-alpha" class="font-mono text-indigo-700">${alphaVal.toFixed(4)}</span>
+            </div>
+            <input type="range" min="-3.5" max="${maxLog}" step="0.1" value="${p.logAlpha}" class="w-full"
+              oninput="params['${tab}'].logAlpha=parseFloat(this.value); document.getElementById('val-alpha').textContent=Math.pow(10, parseFloat(this.value)).toFixed(4); updateModelLab();" />
+            <p class="text-[11px] text-slate-500 mt-1">α 越大懲罰越強；${tab === 'lasso' ? '觀察右側權重如何逐一精確「歸零」！' : '觀察右側權重如何平滑縮小！'}</p>
+          </div>
+        `;
+      }
+    }
+
+    // =========================================================================
+    // 8. ARENA: OLS vs RIDGE vs LASSO
+    // =========================================================================
+    function loadArenaDataset(type) {
+      arenaDatasetType = type;
+      arenaRegenerate();
+    }
+
+    function arenaRegenerate() {
+      const all = generateDataset(arenaDatasetType);
+      // Shuffle & split 75% train / 25% test
+      const shuffled = [...all].sort(() => Math.random() - 0.5);
+      const split = Math.max(6, Math.floor(shuffled.length * 0.75));
+      arenaTrain = shuffled.slice(0, split);
+      arenaTest = shuffled.slice(split);
+      updateArena();
+    }
+
+    function updateArena() {
+      const deg = parseInt(document.getElementById('arena-deg').value);
+      const ridgeAlpha = Math.pow(10, parseFloat(document.getElementById('arena-ridge-alpha').value));
+      const lassoAlpha = Math.pow(10, parseFloat(document.getElementById('arena-lasso-alpha').value));
+
+      document.getElementById('arena-deg-val').textContent = deg;
+      document.getElementById('arena-ridge-val').textContent = ridgeAlpha.toFixed(3);
+      document.getElementById('arena-lasso-val').textContent = lassoAlpha.toFixed(3);
+
+      const mOLS = fitOLS(arenaTrain, deg);
+      const mRidge = fitRidge(arenaTrain, deg, ridgeAlpha);
+      const mLasso = fitLasso(arenaTrain, deg, lassoAlpha);
+
+      // Render Canvas
+      const canvas = document.getElementById('arena-canvas');
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(240, Math.floor(rect.width));
+      const h = Math.max(180, Math.floor(rect.height));
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, w, h);
+
+      const toX = nx => ((nx + 1) / 2) * w;
+      const toY = ny => ((1 - ny) / 2) * h;
+
+      // Grid
+      ctx.strokeStyle = '#f1f5f9';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 8; i++) {
+        ctx.beginPath();
+        ctx.moveTo((w / 8) * i, 0); ctx.lineTo((w / 8) * i, h);
+        ctx.moveTo(0, (h / 8) * i); ctx.lineTo(w, (h / 8) * i);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h);
+      ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2);
+      ctx.stroke();
+
+      // Curves
+      if (mOLS) drawCurve(ctx, mOLS, w, h, '#3b82f6', 2, [6, 5]);
+      if (mRidge) drawCurve(ctx, mRidge, w, h, '#4f46e5', 3, []);
+      if (mLasso) drawCurve(ctx, mLasso, w, h, '#059669', 3, []);
+
+      // Train points
+      arenaTrain.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(toX(p.x), toY(p.y), 5, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      });
+
+      // Test points
+      arenaTest.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(toX(p.x), toY(p.y), 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ffffff';
+        ctx.fill();
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      });
+
+      ctx.restore();
+
+      // Metrics Table
+      const rows = [
+        { name: 'OLS (線性迴歸)', color: 'text-blue-700', model: mOLS },
+        { name: 'Ridge (L2)', color: 'text-indigo-700', model: mRidge },
+        { name: 'Lasso (L1)', color: 'text-emerald-700', model: mLasso }
+      ];
+
+      document.getElementById('arena-metrics-body').innerHTML = rows.map(r => {
+        const tr = computeMetrics(arenaTrain, r.model);
+        const te = computeMetrics(arenaTest, r.model);
+        const nz = r.model ? Array.from(r.model.w).filter(v => Math.abs(v) > 1e-5).length : 0;
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-3 px-4 font-sans font-bold ${r.color}">${r.name}</td>
+            <td class="py-3 px-4 text-slate-700">${tr.mse.toFixed(4)}</td>
+            <td class="py-3 px-4 font-bold text-slate-900">${te.mse.toFixed(4)}</td>
+            <td class="py-3 px-4 text-slate-700">${tr.r2.toFixed(3)}</td>
+            <td class="py-3 px-4 font-bold ${te.r2 >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${te.r2.toFixed(3)}</td>
+            <td class="py-3 px-4 text-slate-700">${nz} / ${deg}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Coefficients Table
+      let headHtml = '<tr><th class="py-2.5 px-3 font-semibold">模型</th>';
+      for (let j = 1; j <= deg; j++) headHtml += `<th class="py-2.5 px-3 font-semibold">w<sub>${j}</sub> (x<sup>${j}</sup>)</th>`;
+      headHtml += '</tr>';
+      document.getElementById('arena-coef-head').innerHTML = headHtml;
+
+      document.getElementById('arena-coef-body').innerHTML = rows.map(r => {
+        let html = `<tr><td class="py-2.5 px-3 font-sans font-bold ${r.color} whitespace-nowrap">${r.name}</td>`;
+        for (let j = 0; j < deg; j++) {
+          const val = r.model ? r.model.w[j] : 0;
+          const isZero = Math.abs(val) < 1e-5;
+          html += `<td class="py-2.5 px-3 ${isZero ? 'text-emerald-600 font-bold bg-emerald-50/60' : 'text-slate-700'}">${isZero ? '0.00' : val.toFixed(2)}</td>`;
+        }
+        html += '</tr>';
+        return html;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 9. NAVIGATION, SYNTAX HIGHLIGHTING & INTERACTIONS
+    // =========================================================================
+    function highlightPython(code) {
+      const escaped = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return escaped
+        .replace(/(#.*$)/gm, '<span class="tok-com">$1</span>')
+        .replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g, '<span class="tok-str">$1</span>')
+        .replace(/\b(import|from|as|def|return|if|else|for|in|print)\b/g, '<span class="tok-kw">$1</span>')
+        .replace(/\b(LinearRegression|Ridge|Lasso|StandardScaler|PolynomialFeatures)\b/g, '<span class="tok-cls">$1</span>')
+        .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
+    }
+
+    function switchTab(tab) {
+      currentTab = tab;
+
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        if (isActive) {
+          btn.classList.add('bg-indigo-600', 'text-white', 'shadow-md', 'shadow-indigo-900/40');
+          btn.classList.remove('text-slate-300', 'hover:bg-slate-800', 'hover:text-white');
+        } else {
+          btn.classList.remove('bg-indigo-600', 'text-white', 'shadow-md', 'shadow-indigo-900/40');
+          btn.classList.add('text-slate-300', 'hover:bg-slate-800', 'hover:text-white');
+        }
+      });
+
+      closeMobileSidebar();
+
+      document.getElementById('view-overview').classList.toggle('hidden', tab !== 'overview');
+      document.getElementById('view-arena').classList.toggle('hidden', tab !== 'arena');
+      document.getElementById('view-model').classList.toggle('hidden', !['linear', 'ridge', 'lasso'].includes(tab));
+
+      if (tab === 'overview') {
+        requestAnimationFrame(renderGeometryDiagrams);
+      } else if (tab === 'arena') {
+        if (arenaTrain.length === 0) arenaRegenerate();
+        else requestAnimationFrame(updateArena);
+      } else {
+        const m = MODELS[tab];
+        document.getElementById('model-badge').textContent = m.badge;
+        document.getElementById('model-title').textContent = m.title;
+        document.getElementById('model-subtitle').textContent = m.subtitle;
+        document.getElementById('model-theory').innerHTML = m.theoryHtml;
+        document.getElementById('model-pros').innerHTML = m.pros.map(i => `<li>${i}</li>`).join('');
+        document.getElementById('model-cons').innerHTML = m.cons.map(i => `<li>${i}</li>`).join('');
+        document.getElementById('model-usecases').textContent = m.useCases;
+        document.getElementById('model-code').innerHTML = highlightPython(m.code);
+
+        document.getElementById('legend-main-curve').innerHTML = `<span class="w-5 h-1 rounded" style="background:${m.color}"></span> ${m.title.split(' ')[0]} 曲線`;
+        const olsRef = document.getElementById('legend-ols-ref');
+        olsRef.classList.toggle('hidden', tab === 'linear');
+        olsRef.classList.toggle('flex', tab !== 'linear');
+
+        renderHyperparams(tab);
+        loadDataset(m.defaultDataset);
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function copyCode() {
+      const m = MODELS[currentTab];
+      if (!m) return;
+      const helper = document.getElementById('clipboard-helper');
+      helper.value = m.code;
+      helper.select();
+      try {
+        document.execCommand('copy');
+        const txt = document.getElementById('copy-btn-text');
+        txt.textContent = '已複製！';
+        setTimeout(() => { txt.textContent = '複製程式碼'; }, 1800);
+      } catch (err) {
+        console.error('Copy failed', err);
+      }
+    }
+
+    // Canvas Click / Right-Click Point Management
+    const regCanvas = document.getElementById('reg-canvas');
+    function getCanvasNorm(e) {
+      const rect = regCanvas.getBoundingClientRect();
+      const cx = e.clientX - rect.left;
+      const cy = e.clientY - rect.top;
+      return {
+        nx: (cx / rect.width) * 2 - 1,
+        ny: 1 - (cy / rect.height) * 2
+      };
+    }
+
+    function findNearestPoint(nx, ny, maxDist = 0.08) {
+      let bestIdx = -1, bestD = maxDist;
+      points.forEach((p, idx) => {
+        const d = Math.hypot(p.x - nx, p.y - ny);
+        if (d < bestD) { bestD = d; bestIdx = idx; }
+      });
+      return bestIdx;
+    }
+
+    regCanvas.addEventListener('click', (e) => {
+      const { nx, ny } = getCanvasNorm(e);
+      if (nx < -1 || nx > 1 || ny < -1 || ny > 1) return;
+      const hitIdx = findNearestPoint(nx, ny, 0.065);
+      if (hitIdx !== -1) {
+        points.splice(hitIdx, 1);
+      } else {
+        points.push({ x: nx, y: ny });
+      }
+      updateModelLab();
+    });
+
+    regCanvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const { nx, ny } = getCanvasNorm(e);
+      const hitIdx = findNearestPoint(nx, ny, 0.12);
+      if (hitIdx !== -1) {
+        points.splice(hitIdx, 1);
+        updateModelLab();
+      }
+    });
+
+    // Geometry Slider
+    document.getElementById('geom-radius-slider').addEventListener('input', renderGeometryDiagrams);
+
+    // Mobile Sidebar Handlers
+    const sidebar = document.getElementById('sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    function openMobileSidebar() {
+      sidebar.classList.remove('-translate-x-full');
+      backdrop.classList.remove('hidden');
+    }
+    function closeMobileSidebar() {
+      sidebar.classList.add('-translate-x-full');
+      backdrop.classList.add('hidden');
+    }
+    document.getElementById('mobile-menu-btn').addEventListener('click', openMobileSidebar);
+    document.getElementById('close-sidebar-btn').addEventListener('click', closeMobileSidebar);
+    backdrop.addEventListener('click', closeMobileSidebar);
+
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    window.addEventListener('resize', () => {
+      if (currentTab === 'overview') renderGeometryDiagrams();
+      else if (currentTab === 'arena') updateArena();
+      else updateModelLab();
+    });
+
+    window.onload = () => {
+      switchTab('overview');
+    };
+  </script>
+</body>
+</html>

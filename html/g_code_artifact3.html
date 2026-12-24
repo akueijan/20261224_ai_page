@@ -1,0 +1,1849 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>監督式學習：模型評估指標互動實驗室</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter, JetBrains Mono & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Custom range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #e2e8f0;
+      height: 6px;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"].slider-indigo::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #4f46e5;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(79, 70, 229, 0.45);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].slider-emerald::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #059669;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(5, 150, 105, 0.45);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Fraction math styling */
+    .math-frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      line-height: 1.15;
+    }
+    .math-frac > span:first-child {
+      border-bottom: 1px solid currentColor;
+      padding: 0 3px 1px;
+    }
+    .math-frac > span:last-child {
+      padding: 1px 3px 0;
+    }
+
+    /* Syntax highlighting */
+    .tok-kw { color: #c084fc; font-weight: 500; }
+    .tok-fn { color: #60a5fa; }
+    .tok-str { color: #34d399; }
+    .tok-num { color: #fbbf24; }
+    .tok-com { color: #64748b; font-style: italic; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-800">
+
+  <!-- Sticky Top Navigation Bar -->
+  <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-md border-b border-slate-200 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-teal-500 flex items-center justify-center text-white font-bold text-sm shadow-md">
+            EV
+          </div>
+          <div>
+            <h1 class="font-bold text-slate-900 text-base sm:text-lg leading-tight">模型評估指標互動實驗室</h1>
+            <p class="text-[11px] text-slate-500 font-medium">Model Evaluation Metrics Lab • Classification &amp; Regression</p>
+          </div>
+        </div>
+
+        <!-- Three Main Tabs -->
+        <nav class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl overflow-x-auto">
+          <button data-tab="overview" onclick="switchTab('overview')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all">
+            1. 指標總覽與選擇指南
+          </button>
+          <button data-tab="classification" onclick="switchTab('classification')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all">
+            2. 分類評估指標實驗室
+          </button>
+          <button data-tab="regression" onclick="switchTab('regression')" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all">
+            3. 迴歸評估指標實驗室
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+    <!-- ===================================================================== -->
+    <!-- TAB 1: OVERVIEW & SCENARIO RECOMMENDER                                -->
+    <!-- ===================================================================== -->
+    <section id="tab-overview" class="space-y-8">
+      <!-- Hero Banner -->
+      <div class="bg-gradient-to-r from-slate-900 via-indigo-900 to-teal-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 text-xs font-medium mb-3">
+          <span>評估指標選擇指南</span>
+          <span>•</span>
+          <span>避開常見陷阱</span>
+        </div>
+        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">選對評估指標，比換一個複雜模型更重要</h2>
+        <p class="mt-2.5 text-slate-200 max-w-3xl text-sm sm:text-base leading-relaxed">
+          在監督式學習中，沒有「萬能」的單一指標。面對類別不平衡、誤報成本、異常值或商業解釋需求，選錯指標可能導致模型在真實世界完全失效。使用下方的<strong>情境指標推薦器</strong>，或直接切換至分類／迴歸互動實驗室親手驗證！
+        </p>
+      </div>
+
+      <!-- Interactive Scenario Recommender -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="text-lg font-bold text-slate-900">互動式「情境指標推薦器」</h3>
+            <p class="text-xs text-slate-500 mt-0.5">點擊下方實務情境，系統將高亮推薦的指標並說明避坑重點</p>
+          </div>
+          <button onclick="selectScenario(null)" class="text-xs text-slate-500 hover:text-indigo-600 font-medium underline">清除選取</button>
+        </div>
+
+        <div class="flex flex-wrap gap-2.5 mb-5" id="scenario-buttons">
+          <button data-sc="fraud" onclick="selectScenario('fraud')" class="sc-btn px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:border-indigo-400 text-xs sm:text-sm font-semibold text-slate-700 transition-all">
+            極度不平衡資料（如詐欺偵測）
+          </button>
+          <button data-sc="cancer" onclick="selectScenario('cancer')" class="sc-btn px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:border-indigo-400 text-xs sm:text-sm font-semibold text-slate-700 transition-all">
+            絕不能漏掉正樣本（如癌症篩檢）
+          </button>
+          <button data-sc="spam" onclick="selectScenario('spam')" class="sc-btn px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:border-indigo-400 text-xs sm:text-sm font-semibold text-slate-700 transition-all">
+            誤報成本極高（如垃圾郵件過濾）
+          </button>
+          <button data-sc="outlier" onclick="selectScenario('outlier')" class="sc-btn px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:border-emerald-400 text-xs sm:text-sm font-semibold text-slate-700 transition-all">
+            資料含有極端異常值（如房價預測）
+          </button>
+          <button data-sc="exec" onclick="selectScenario('exec')" class="sc-btn px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:border-emerald-400 text-xs sm:text-sm font-semibold text-slate-700 transition-all">
+            向非技術主管解釋比例誤差
+          </button>
+        </div>
+
+        <!-- Recommendation Output Box -->
+        <div id="scenario-result" class="hidden rounded-xl p-5 border transition-all">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-2">
+            <div class="flex flex-wrap items-center gap-2" id="sc-badges"></div>
+            <button id="sc-goto-btn" class="self-start sm:self-auto px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white transition-colors"></button>
+          </div>
+          <p id="sc-reason" class="text-sm leading-relaxed mt-2"></p>
+          <p id="sc-warning" class="text-xs font-medium mt-2.5 px-3 py-2 rounded-lg bg-white/70 border border-current/15"></p>
+        </div>
+      </div>
+
+      <!-- Classification Summary Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-indigo-100 bg-indigo-50/60 flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-3 h-3 rounded-full bg-indigo-600"></span>
+            <h3 class="font-bold text-indigo-950 text-base sm:text-lg">分類模型評估指標總覽表 (Classification)</h3>
+          </div>
+          <button onclick="switchTab('classification')" class="text-xs font-semibold text-indigo-700 hover:underline">進入分類實驗室 →</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <th class="py-3 px-4 font-semibold whitespace-nowrap">指標名稱</th>
+                <th class="py-3 px-4 font-semibold whitespace-nowrap">核心公式 / 概念</th>
+                <th class="py-3 px-4 font-semibold whitespace-nowrap">範圍與方向</th>
+                <th class="py-3 px-4 font-semibold min-w-[160px]">優點</th>
+                <th class="py-3 px-4 font-semibold min-w-[180px]">缺點與陷阱</th>
+                <th class="py-3 px-4 font-semibold min-w-[170px]">最佳適用場景</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr data-metric="accuracy" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-indigo-700 whitespace-nowrap">Accuracy<br/><span class="text-[11px] font-normal text-slate-500">準確率</span></td>
+                <td class="py-3.5 px-4 font-mono text-xs">(TP+TN) / Total</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">[0, 1] <span class="text-emerald-600 font-semibold">↑ 越高越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">最直覺易懂，適合溝通</td>
+                <td class="py-3.5 px-4 text-rose-700">類別不平衡時會產生「準確率陷阱」</td>
+                <td class="py-3.5 px-4 text-slate-600">類別比例接近 1:1 且誤報漏報成本相同</td>
+              </tr>
+              <tr data-metric="precision" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-indigo-700 whitespace-nowrap">Precision<br/><span class="text-[11px] font-normal text-slate-500">精確率</span></td>
+                <td class="py-3.5 px-4 font-mono text-xs">TP / (TP+FP)</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">[0, 1] <span class="text-emerald-600 font-semibold">↑ 越高越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">精準控制誤報 (FP) 比例</td>
+                <td class="py-3.5 px-4 text-slate-600">忽略漏報 (FN)，過於保守會漏掉大量正樣本</td>
+                <td class="py-3.5 px-4 text-slate-600">垃圾郵件過濾、推薦系統、高誤報成本場景</td>
+              </tr>
+              <tr data-metric="recall" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-indigo-700 whitespace-nowrap">Recall (TPR)<br/><span class="text-[11px] font-normal text-slate-500">召回率</span></td>
+                <td class="py-3.5 px-4 font-mono text-xs">TP / (TP+FN)</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">[0, 1] <span class="text-emerald-600 font-semibold">↑ 越高越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">確保盡可能抓出所有真實正樣本</td>
+                <td class="py-3.5 px-4 text-slate-600">單獨追求高 Recall 會導致大量誤報 (FP)</td>
+                <td class="py-3.5 px-4 text-slate-600">癌症篩檢、地震預警、金融詐欺初篩</td>
+              </tr>
+              <tr data-metric="specificity" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-indigo-700 whitespace-nowrap">Specificity (TNR)<br/><span class="text-[11px] font-normal text-slate-500">特異度</span></td>
+                <td class="py-3.5 px-4 font-mono text-xs">TN / (TN+FP)</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">[0, 1] <span class="text-emerald-600 font-semibold">↑ 越高越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">衡量正確排除負樣本的能力</td>
+                <td class="py-3.5 px-4 text-slate-600">需搭配 Recall 一起觀察</td>
+                <td class="py-3.5 px-4 text-slate-600">醫療確診檢驗、避免誤封正常用戶</td>
+              </tr>
+              <tr data-metric="f1" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-indigo-700 whitespace-nowrap">F1-Score<br/><span class="text-[11px] font-normal text-slate-500">調和平均</span></td>
+                <td class="py-3.5 px-4 font-mono text-xs">2·P·R / (P+R)</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">[0, 1] <span class="text-emerald-600 font-semibold">↑ 越高越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">同時兼顧 Precision 與 Recall，對極端值敏感</td>
+                <td class="py-3.5 px-4 text-slate-600">假設 P 與 R 同等重要，且依賴特定閾值</td>
+                <td class="py-3.5 px-4 text-slate-600">不平衡資料分類、資訊檢索、綜合評分</td>
+              </tr>
+              <tr data-metric="roc_auc" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-indigo-700 whitespace-nowrap">ROC-AUC</td>
+                <td class="py-3.5 px-4 font-mono text-xs">FPR vs TPR 曲線下面積</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">[0.5, 1] <span class="text-emerald-600 font-semibold">↑ 越高越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">不依賴單一閾值，衡量整體排序能力</td>
+                <td class="py-3.5 px-4 text-rose-700">極度不平衡時因 TN 龐大而過於樂觀</td>
+                <td class="py-3.5 px-4 text-slate-600">類別較平衡時的跨模型排序能力比較</td>
+              </tr>
+              <tr data-metric="pr_auc" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-indigo-700 whitespace-nowrap">PR-AUC (AP)</td>
+                <td class="py-3.5 px-4 font-mono text-xs">Recall vs Precision 面積</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">[0, 1] <span class="text-emerald-600 font-semibold">↑ 越高越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">完全聚焦於少數正樣本的表現，不受 TN 稀釋</td>
+                <td class="py-3.5 px-4 text-slate-600">基準線隨正樣本比例變動</td>
+                <td class="py-3.5 px-4 text-slate-600">極度不平衡資料（詐欺、異常偵測）首選</td>
+              </tr>
+              <tr data-metric="logloss" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-indigo-700 whitespace-nowrap">Log-Loss<br/><span class="text-[11px] font-normal text-slate-500">對數損失</span></td>
+                <td class="py-3.5 px-4 font-mono text-xs">-Σ[y ln(p)+(1-y)ln(1-p)]/n</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">[0, ∞) <span class="text-blue-600 font-semibold">↓ 越低越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">直接評估預測「機率校準度」</td>
+                <td class="py-3.5 px-4 text-slate-600">數值不夠直覺，對單一極度自信誤判懲罰極重</td>
+                <td class="py-3.5 px-4 text-slate-600">廣告點擊率預估 (CTR)、風險機率建模</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Regression Summary Table -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-emerald-100 bg-emerald-50/60 flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2.5">
+            <span class="w-3 h-3 rounded-full bg-emerald-600"></span>
+            <h3 class="font-bold text-emerald-950 text-base sm:text-lg">迴歸模型評估指標總覽表 (Regression)</h3>
+          </div>
+          <button onclick="switchTab('regression')" class="text-xs font-semibold text-emerald-700 hover:underline">進入迴歸實驗室 →</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                <th class="py-3 px-4 font-semibold whitespace-nowrap">指標名稱</th>
+                <th class="py-3 px-4 font-semibold whitespace-nowrap">核心公式 / 概念</th>
+                <th class="py-3 px-4 font-semibold whitespace-nowrap">範圍與方向</th>
+                <th class="py-3 px-4 font-semibold min-w-[160px]">優點</th>
+                <th class="py-3 px-4 font-semibold min-w-[180px]">缺點與陷阱</th>
+                <th class="py-3 px-4 font-semibold min-w-[170px]">最佳適用場景</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              <tr data-metric="mae" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-emerald-700 whitespace-nowrap">MAE<br/><span class="text-[11px] font-normal text-slate-500">平均絕對誤差</span></td>
+                <td class="py-3.5 px-4 font-mono text-xs">(1/n) Σ |yᵢ - ŷᵢ|</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">[0, ∞) <span class="text-blue-600 font-semibold">↓ 越低越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">與目標同單位，對異常值具高度穩健性</td>
+                <td class="py-3.5 px-4 text-slate-600">在 0 點不可微，對大誤差懲罰不如 MSE</td>
+                <td class="py-3.5 px-4 text-slate-600">資料含極端異常值（如房價、收入預測）</td>
+              </tr>
+              <tr data-metric="mse" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-emerald-700 whitespace-nowrap">MSE<br/><span class="text-[11px] font-normal text-slate-500">均方誤差</span></td>
+                <td class="py-3.5 px-4 font-mono text-xs">(1/n) Σ (yᵢ - ŷᵢ)²</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">[0, ∞) <span class="text-blue-600 font-semibold">↓ 越低越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">處處可微，利於梯度下降最佳化</td>
+                <td class="py-3.5 px-4 text-rose-700">單位為平方不易直觀解釋，極度放大異常值</td>
+                <td class="py-3.5 px-4 text-slate-600">模型訓練損失函數、大誤差代價極高的任務</td>
+              </tr>
+              <tr data-metric="rmse" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-emerald-700 whitespace-nowrap">RMSE<br/><span class="text-[11px] font-normal text-slate-500">均方根誤差</span></td>
+                <td class="py-3.5 px-4 font-mono text-xs">√MSE</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">[0, ∞) <span class="text-blue-600 font-semibold">↓ 越低越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">還原為原始單位，同時保留對大誤差的敏感度</td>
+                <td class="py-3.5 px-4 text-rose-700">仍容易被少數極端離群值拉高</td>
+                <td class="py-3.5 px-4 text-slate-600">氣象預測、能源負載預估等需嚴懲大誤差場景</td>
+              </tr>
+              <tr data-metric="r2" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-emerald-700 whitespace-nowrap">R²<br/><span class="text-[11px] font-normal text-slate-500">決定係數</span></td>
+                <td class="py-3.5 px-4 font-mono text-xs">1 - SS<sub>res</sub> / SS<sub>tot</sub></td>
+                <td class="py-3.5 px-4 whitespace-nowrap">(-∞, 1] <span class="text-emerald-600 font-semibold">↑ 越近 1 越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">無量綱，直觀表達「解釋了多少變異量」</td>
+                <td class="py-3.5 px-4 text-rose-700">盲目增加無用特徵也會讓 R² 單調上升</td>
+                <td class="py-3.5 px-4 text-slate-600">跨資料集比較模型解釋力、向主管匯報</td>
+              </tr>
+              <tr data-metric="adj_r2" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-emerald-700 whitespace-nowrap">Adjusted R²<br/><span class="text-[11px] font-normal text-slate-500">調整後 R²</span></td>
+                <td class="py-3.5 px-4 font-mono text-xs">1 - (1-R²)(n-1)/(n-p-1)</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">(-∞, 1] <span class="text-emerald-600 font-semibold">↑ 越近 1 越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">懲罰多餘特徵數 p，防止特徵灌水</td>
+                <td class="py-3.5 px-4 text-slate-600">樣本數 n 需大於特徵數 p + 1</td>
+                <td class="py-3.5 px-4 text-slate-600">多元線性迴歸特徵選擇與模型比較</td>
+              </tr>
+              <tr data-metric="mape" class="metric-row transition-colors">
+                <td class="py-3.5 px-4 font-bold text-emerald-700 whitespace-nowrap">MAPE<br/><span class="text-[11px] font-normal text-slate-500">平均絕對百分比誤差</span></td>
+                <td class="py-3.5 px-4 font-mono text-xs">(100%/n) Σ |yᵢ-ŷᵢ| / |yᵢ|</td>
+                <td class="py-3.5 px-4 whitespace-nowrap">[0%, ∞) <span class="text-blue-600 font-semibold">↓ 越低越好</span></td>
+                <td class="py-3.5 px-4 text-slate-600">百分比形式，非技術主管最容易理解</td>
+                <td class="py-3.5 px-4 text-rose-700">真實值 yᵢ 接近 0 時會暴增或除以零無定義</td>
+                <td class="py-3.5 px-4 text-slate-600">營收、銷量、客流量等恆正商業指標預測</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 2: CLASSIFICATION METRICS LAB                                     -->
+    <!-- ===================================================================== -->
+    <section id="tab-classification" class="hidden space-y-6">
+      <!-- Section Header -->
+      <div class="bg-gradient-to-r from-indigo-600 to-violet-600 rounded-2xl p-6 text-white shadow-md">
+        <div class="text-indigo-200 text-xs font-bold uppercase tracking-wider mb-1">Classification Metrics Lab</div>
+        <h2 class="text-2xl font-bold tracking-tight">分類評估指標互動實驗室</h2>
+        <p class="text-indigo-100 text-sm mt-1">即時調整決策閾值 τ、模型區分能力與正樣本比例，觀察混淆矩陣、Accuracy 陷阱、ROC 曲線與 PR 曲線的動態連動。</p>
+      </div>
+
+      <!-- 1. Interactive Threshold & Confusion Matrix Lab -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+          <h3 class="font-bold text-slate-800 text-lg">1. 決策閾值與混淆矩陣即時實驗室 (n = 200)</h3>
+          <!-- Quick Presets -->
+          <div class="flex flex-wrap gap-2">
+            <button onclick="applyClsPreset('balanced')" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-indigo-400 text-xs font-semibold text-slate-700 transition-colors">平衡資料</button>
+            <button onclick="applyClsPreset('fraud')" class="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 hover:border-rose-400 text-xs font-semibold text-rose-700 transition-colors">不平衡詐欺偵測 (Accuracy 陷阱)</button>
+            <button onclick="applyClsPreset('medical')" class="px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 hover:border-indigo-400 text-xs font-semibold text-indigo-700 transition-colors">高召回醫療篩檢 (低閾值)</button>
+            <button onclick="applyClsPreset('spam')" class="px-3 py-1.5 rounded-lg bg-violet-50 border border-violet-200 hover:border-violet-400 text-xs font-semibold text-violet-700 transition-colors">高精確度過濾 (高閾值)</button>
+          </div>
+        </div>
+
+        <div class="p-6 space-y-6">
+          <!-- Sliders Row -->
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5 bg-indigo-50/60 border border-indigo-100 rounded-xl p-4">
+            <div>
+              <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                <span>決策閾值 (Threshold τ)</span>
+                <span id="cls-tau-val" class="font-mono text-indigo-700 font-bold">0.50</span>
+              </div>
+              <input id="cls-tau" type="range" min="0.00" max="1.00" step="0.01" value="0.50" class="w-full slider-indigo" oninput="updateClassification()" />
+              <p class="text-[11px] text-slate-500 mt-1">預測機率 ≥ τ 即判定為正類 (Positive)</p>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                <span>模型區分能力 (Separation)</span>
+                <span id="cls-sep-val" class="font-mono text-indigo-700 font-bold">2.0</span>
+              </div>
+              <input id="cls-sep" type="range" min="0.0" max="3.5" step="0.1" value="2.0" class="w-full slider-indigo" oninput="regenClsData()" />
+              <p class="text-[11px] text-slate-500 mt-1">0 = 隨機猜測，3.5 = 正負樣本高度分離</p>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                <span>正樣本比例 (Positive Rate)</span>
+                <span id="cls-pos-val" class="font-mono text-indigo-700 font-bold">50%</span>
+              </div>
+              <input id="cls-pos" type="range" min="5" max="50" step="5" value="50" class="w-full slider-indigo" oninput="regenClsData()" />
+              <p class="text-[11px] text-slate-500 mt-1">調低至 5% 可體驗極度不平衡資料</p>
+            </div>
+          </div>
+
+          <!-- Accuracy Trap Alert -->
+          <div id="accuracy-trap-alert" class="hidden rounded-xl bg-amber-50 border-2 border-amber-300 p-4 flex items-start gap-3">
+            <svg class="w-6 h-6 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            <div class="text-xs sm:text-sm text-amber-950">
+              <strong class="font-bold text-amber-800">偵測到「Accuracy 陷阱 (Accuracy Paradox)」！</strong>
+              目前正樣本比例極低，即使模型漏掉大量正樣本（F1-Score 偏低），準確率 Accuracy 依然看似很高。在極度不平衡情境下，請務必改看 <strong>F1-Score、Recall 與 PR-AUC</strong>！
+            </div>
+          </div>
+
+          <!-- Visual A (Distribution) & Visual B (Confusion Matrix) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            <!-- Visual A: Probability Distribution Canvas -->
+            <div class="lg:col-span-7 flex flex-col">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-sm font-bold text-slate-800">預測機率分佈與決策閾值線 (τ)</span>
+                <div class="flex items-center gap-3 text-xs text-slate-600">
+                  <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-xs bg-indigo-500/70"></span> 真實正樣本 (y=1)</span>
+                  <span class="flex items-center gap-1"><span class="w-3 h-3 rounded-xs bg-rose-500/70"></span> 真實負樣本 (y=0)</span>
+                </div>
+              </div>
+              <div class="relative w-full h-64 sm:h-72 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+                <canvas id="cls-dist-canvas" class="w-full h-full block"></canvas>
+              </div>
+            </div>
+
+            <!-- Visual B: 2x2 Confusion Matrix -->
+            <div class="lg:col-span-5 flex flex-col justify-between">
+              <div class="text-sm font-bold text-slate-800 mb-2">互動式 2×2 混淆矩陣 (Confusion Matrix)</div>
+              <div class="flex-1 flex flex-col justify-center">
+                <div class="grid grid-cols-12 gap-2 text-center items-center">
+                  <div class="col-span-2"></div>
+                  <div class="col-span-5 text-xs font-bold text-slate-600 bg-slate-100 py-1.5 rounded-lg">預測為正 (Pred +)</div>
+                  <div class="col-span-5 text-xs font-bold text-slate-600 bg-slate-100 py-1.5 rounded-lg">預測為負 (Pred -)</div>
+
+                  <!-- Row 1: Actual Positive -->
+                  <div class="col-span-2 text-xs font-bold text-indigo-700 leading-tight">真實為正<br/>(Actual +)</div>
+                  <div id="cm-tp-cell" class="col-span-5 rounded-xl p-4 border-2 border-indigo-200 transition-colors">
+                    <div class="text-xs font-bold text-indigo-800">TP (真正例)</div>
+                    <div id="cm-tp" class="text-2xl font-bold font-mono text-indigo-950 my-1">0</div>
+                    <div id="cm-tp-pct" class="text-[11px] font-mono text-indigo-700">0.0%</div>
+                  </div>
+                  <div id="cm-fn-cell" class="col-span-5 rounded-xl p-4 border-2 border-amber-200 transition-colors">
+                    <div class="text-xs font-bold text-amber-800">FN (偽負例 / 漏報)</div>
+                    <div id="cm-fn" class="text-2xl font-bold font-mono text-amber-950 my-1">0</div>
+                    <div id="cm-fn-pct" class="text-[11px] font-mono text-amber-700">0.0%</div>
+                  </div>
+
+                  <!-- Row 2: Actual Negative -->
+                  <div class="col-span-2 text-xs font-bold text-rose-700 leading-tight">真實為負<br/>(Actual -)</div>
+                  <div id="cm-fp-cell" class="col-span-5 rounded-xl p-4 border-2 border-rose-200 transition-colors">
+                    <div class="text-xs font-bold text-rose-800">FP (偽正例 / 誤報)</div>
+                    <div id="cm-fp" class="text-2xl font-bold font-mono text-rose-950 my-1">0</div>
+                    <div id="cm-fp-pct" class="text-[11px] font-mono text-rose-700">0.0%</div>
+                  </div>
+                  <div id="cm-tn-cell" class="col-span-5 rounded-xl p-4 border-2 border-slate-200 transition-colors">
+                    <div class="text-xs font-bold text-slate-700">TN (真負例)</div>
+                    <div id="cm-tn" class="text-2xl font-bold font-mono text-slate-900 my-1">0</div>
+                    <div id="cm-tn-pct" class="text-[11px] font-mono text-slate-600">0.0%</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Classification Metrics Cards -->
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <div class="text-xs font-bold text-slate-600">Accuracy 準確率</div>
+              <div id="m-acc" class="text-xl font-bold font-mono text-slate-900 my-1">--</div>
+              <div class="text-[11px] text-slate-500 font-mono">(TP+TN)/N</div>
+              <div class="text-[11px] text-slate-500 mt-1">整體答對比例</div>
+            </div>
+            <div class="bg-indigo-50/70 border border-indigo-200 rounded-xl p-3.5">
+              <div class="text-xs font-bold text-indigo-800">Precision 精確率</div>
+              <div id="m-prec" class="text-xl font-bold font-mono text-indigo-900 my-1">--</div>
+              <div class="text-[11px] text-indigo-700 font-mono">TP/(TP+FP)</div>
+              <div class="text-[11px] text-slate-600 mt-1">抓出來有多少是真的</div>
+            </div>
+            <div class="bg-violet-50/70 border border-violet-200 rounded-xl p-3.5">
+              <div class="text-xs font-bold text-violet-800">Recall 召回率</div>
+              <div id="m-rec" class="text-xl font-bold font-mono text-violet-900 my-1">--</div>
+              <div class="text-[11px] text-violet-700 font-mono">TP/(TP+FN)</div>
+              <div class="text-[11px] text-slate-600 mt-1">真的裡面抓出多少</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <div class="text-xs font-bold text-slate-600">Specificity 特異度</div>
+              <div id="m-spec" class="text-xl font-bold font-mono text-slate-900 my-1">--</div>
+              <div class="text-[11px] text-slate-500 font-mono">TN/(TN+FP)</div>
+              <div class="text-[11px] text-slate-500 mt-1">負樣本正確排除率</div>
+            </div>
+            <div class="bg-indigo-600 text-white rounded-xl p-3.5 shadow-sm">
+              <div class="text-xs font-bold text-indigo-100">F1-Score</div>
+              <div id="m-f1" class="text-xl font-bold font-mono my-1">--</div>
+              <div class="text-[11px] text-indigo-200 font-mono">2PR/(P+R)</div>
+              <div class="text-[11px] text-indigo-100 mt-1">P 與 R 的調和平均</div>
+            </div>
+            <div class="bg-rose-50/70 border border-rose-200 rounded-xl p-3.5">
+              <div class="text-xs font-bold text-rose-800">FPR 誤報率</div>
+              <div id="m-fpr" class="text-xl font-bold font-mono text-rose-900 my-1">--</div>
+              <div class="text-[11px] text-rose-700 font-mono">FP/(FP+TN)</div>
+              <div class="text-[11px] text-slate-600 mt-1">ROC 曲線 X 軸</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. ROC & PR Curves Synchronized Dual Canvases -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-slate-800 text-lg">2. ROC 曲線與 Precision-Recall 曲線即時連動</h3>
+            <p class="text-xs text-slate-500 mt-0.5">拖動上方閾值 τ 時，兩張圖上的發光橘點會同步移動；調低正樣本比例可比較兩者對不平衡資料的敏感度</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- ROC Curve -->
+          <div class="flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-bold text-indigo-800">ROC 曲線 (FPR vs TPR)</span>
+              <span class="px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 font-mono text-xs font-bold text-indigo-700">
+                ROC-AUC = <span id="val-roc-auc">--</span>
+              </span>
+            </div>
+            <div class="w-full aspect-square max-h-[340px] rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+              <canvas id="roc-canvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+
+          <!-- PR Curve -->
+          <div class="flex flex-col">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-sm font-bold text-violet-800">Precision-Recall 曲線 (Recall vs Precision)</span>
+              <span class="px-2.5 py-1 rounded-lg bg-violet-50 border border-violet-200 font-mono text-xs font-bold text-violet-700">
+                PR-AUC (AP) = <span id="val-pr-auc">--</span>
+              </span>
+            </div>
+            <div class="w-full aspect-square max-h-[340px] rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+              <canvas id="pr-canvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs sm:text-sm text-slate-600 leading-relaxed">
+          <strong class="text-slate-800">教學觀察重點：</strong>
+          試著將「正樣本比例」從 50% 調降至 <strong>5%</strong>（保持 Separation 不變）。您會發現 <strong>ROC-AUC 幾乎不變</strong>，因為 FPR 的分母 (TN+FP) 龐大稀釋了誤報；但 <strong>PR-AUC 會明顯下降</strong>，誠實反映出在少數正樣本中維持高精確率有多困難！
+        </div>
+      </div>
+
+      <!-- 3. Log-Loss Interactive Intuition -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <h3 class="font-bold text-slate-800 text-lg mb-1">3. Log-Loss (對數損失 / Cross-Entropy) 互動直覺</h3>
+        <p class="text-xs text-slate-500 mb-4">假設某樣本的真實標籤為 <strong>y = 1</strong>，調整模型預測為正類的機率 <strong>p</strong>，觀察損失值 <code class="font-mono">-ln(p)</code> 如何對「自信地猜錯」施以指數級重罰！</p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div class="lg:col-span-7">
+            <div class="w-full h-60 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+              <canvas id="logloss-canvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+          <div class="lg:col-span-5 space-y-4">
+            <div class="bg-indigo-50/60 border border-indigo-100 rounded-xl p-4">
+              <div class="flex justify-between text-xs font-semibold text-slate-700 mb-2">
+                <span>模型預測機率 p (當真實 y = 1)</span>
+                <span id="ll-p-val" class="font-mono text-indigo-700 font-bold">0.80</span>
+              </div>
+              <input id="ll-p-slider" type="range" min="0.01" max="0.99" step="0.01" value="0.80" class="w-full slider-indigo" oninput="renderLogLoss()" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="bg-slate-900 text-white rounded-xl p-4">
+                <div class="text-[11px] text-slate-400">當前 Log-Loss = -ln(p)</div>
+                <div id="ll-loss-val" class="text-2xl font-bold font-mono text-amber-300 mt-1">0.223</div>
+              </div>
+              <div id="ll-status-box" class="rounded-xl p-4 border flex flex-col justify-center">
+                <div id="ll-status-title" class="text-xs font-bold">預測良好</div>
+                <div id="ll-status-desc" class="text-[11px] mt-0.5 leading-snug">懲罰很低</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. Classification scikit-learn Code -->
+      <div class="bg-slate-900 rounded-2xl border border-slate-800 shadow-md overflow-hidden">
+        <div class="px-5 py-3.5 bg-slate-950/70 border-b border-slate-800 flex items-center justify-between gap-3">
+          <h3 class="text-sm font-bold text-slate-100">4. 分類評估指標 Python 程式碼展示 (scikit-learn)</h3>
+          <button onclick="copyCode('cls')" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors cursor-pointer">
+            <span id="copy-cls-text">複製程式碼</span>
+          </button>
+        </div>
+        <div class="p-5 overflow-x-auto">
+          <pre class="font-mono text-xs sm:text-sm leading-relaxed text-slate-200"><code id="cls-code-block"></code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 3: REGRESSION METRICS LAB                                         -->
+    <!-- ===================================================================== -->
+    <section id="tab-regression" class="hidden space-y-6">
+      <!-- Section Header -->
+      <div class="bg-gradient-to-r from-emerald-600 to-teal-600 rounded-2xl p-6 text-white shadow-md">
+        <div class="text-emerald-100 text-xs font-bold uppercase tracking-wider mb-1">Regression Metrics Lab</div>
+        <h2 class="text-2xl font-bold tracking-tight">迴歸評估指標互動實驗室</h2>
+        <p class="text-emerald-50 text-sm mt-1">自由點擊新增或拖曳資料點製造異常值，即時比較 MAE、MSE、RMSE、R²、Adjusted R² 與 MAPE 的敏感度差異。</p>
+      </div>
+
+      <!-- 1. Interactive Residual & Outlier Sandbox -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-bold text-slate-800 text-lg">1. 互動式殘差與異常值沙盒</h3>
+            <p class="text-xs text-slate-500"><strong>點擊空白處</strong>新增點、<strong>拖曳任意點</strong>拉出異常值、<strong>右鍵點擊</strong>移除點</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="addRegOutlier()" class="px-3 py-1.5 rounded-lg bg-rose-50 border border-rose-200 hover:bg-rose-100 text-xs font-semibold text-rose-700 transition-colors">+ 加入極端異常值</button>
+            <button onclick="fitRegOLS()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white transition-colors">自動最佳 MSE (OLS)</button>
+            <button onclick="fitRegMAE()" class="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-xs font-semibold text-white transition-colors">自動最佳 MAE (L1)</button>
+            <button onclick="resetRegData()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:border-slate-400 text-xs font-semibold text-slate-700 transition-colors">重置資料</button>
+          </div>
+        </div>
+
+        <div class="p-6 space-y-6">
+          <!-- MAPE Zero Trap Alert -->
+          <div id="mape-trap-alert" class="hidden rounded-xl bg-amber-50 border-2 border-amber-300 p-4 flex items-start gap-3">
+            <svg class="w-6 h-6 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            <div class="text-xs sm:text-sm text-amber-950">
+              <strong class="font-bold text-amber-800">MAPE 零值陷阱提醒！</strong>
+              偵測到有資料點的真實值 <code class="font-mono">y</code> 非常接近 0（<code class="font-mono">|y| &lt; 0.25</code>）。由於 MAPE 分母為 <code class="font-mono">|yᵢ|</code>，接近零的樣本會讓百分比誤差暴增或除以零無定義！
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Sandbox Canvas -->
+            <div class="lg:col-span-7 flex flex-col">
+              <div class="relative w-full aspect-[4/3] rounded-2xl border-2 border-slate-200 bg-white overflow-hidden shadow-inner cursor-crosshair select-none touch-none">
+                <canvas id="reg-sandbox-canvas" class="w-full h-full block"></canvas>
+                <div class="pointer-events-none absolute bottom-2 right-3 text-[11px] font-mono font-semibold text-slate-400 bg-white/80 px-1.5 py-0.5 rounded">X (0 ~ 10)</div>
+                <div class="pointer-events-none absolute top-2 left-3 text-[11px] font-mono font-semibold text-slate-400 bg-white/80 px-1.5 py-0.5 rounded">Y (-1 ~ 11)</div>
+              </div>
+              <div class="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 px-1">
+                <div class="flex flex-wrap items-center gap-4">
+                  <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-800"></span> 資料點 (可拖曳)</span>
+                  <span class="flex items-center gap-1.5"><span class="w-5 h-1 rounded bg-emerald-600"></span> 迴歸線 ŷ = mx + b</span>
+                  <span class="flex items-center gap-1.5"><span class="w-5 h-0.5 border-t-2 border-dashed border-amber-500"></span> 平均值基準 ȳ</span>
+                </div>
+                <span id="reg-pt-count" class="font-mono text-slate-400">n = 0</span>
+              </div>
+            </div>
+
+            <!-- Controls Panel -->
+            <div class="lg:col-span-5 flex flex-col gap-4">
+              <!-- Manual Line Sliders -->
+              <div class="bg-emerald-50/60 border border-emerald-100 rounded-xl p-4 space-y-4">
+                <div class="text-xs font-bold uppercase tracking-wider text-emerald-800">手動調整迴歸線 (ŷ = m·x + b)</div>
+                <div>
+                  <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                    <span>斜率 (Slope m)</span>
+                    <span id="reg-m-val" class="font-mono text-emerald-700 font-bold">0.80</span>
+                  </div>
+                  <input id="reg-m-slider" type="range" min="-1.5" max="2.5" step="0.02" value="0.80" class="w-full slider-emerald" oninput="onManualLineChange()" />
+                </div>
+                <div>
+                  <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+                    <span>截距 (Intercept b)</span>
+                    <span id="reg-b-val" class="font-mono text-emerald-700 font-bold">1.00</span>
+                  </div>
+                  <input id="reg-b-slider" type="range" min="-2.0" max="8.0" step="0.05" value="1.00" class="w-full slider-emerald" oninput="onManualLineChange()" />
+                </div>
+              </div>
+
+              <!-- Visual Toggles -->
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5">
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">視覺化顯示開關</div>
+                <label class="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer">
+                  <input id="tog-res" type="checkbox" checked class="rounded text-emerald-600 focus:ring-emerald-500" onchange="renderRegSandbox()" />
+                  顯示殘差線 (MAE 視覺化)
+                </label>
+                <label class="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer">
+                  <input id="tog-sq" type="checkbox" class="rounded text-emerald-600 focus:ring-emerald-500" onchange="renderRegSandbox()" />
+                  顯示平方誤差方塊 (MSE 視覺化)
+                </label>
+                <label class="flex items-center gap-2.5 text-xs sm:text-sm font-medium text-slate-700 cursor-pointer">
+                  <input id="tog-mean" type="checkbox" checked class="rounded text-emerald-600 focus:ring-emerald-500" onchange="renderRegSandbox()" />
+                  顯示平均值基準線 ȳ (R² 基準)
+                </label>
+              </div>
+
+              <!-- Adjusted R2 Feature Count Slider -->
+              <div class="bg-teal-50/70 border border-teal-200 rounded-xl p-4">
+                <div class="flex justify-between text-xs font-semibold text-teal-900 mb-1.5">
+                  <span>模擬模型特徵數 p (測試 Adjusted R²)</span>
+                  <span id="reg-p-val" class="font-mono text-teal-700 font-bold">p = 1</span>
+                </div>
+                <input id="reg-p-slider" type="range" min="1" max="15" step="1" value="1" class="w-full slider-emerald" oninput="updateRegMetrics()" />
+                <p class="text-[11px] text-teal-800 mt-1.5">拉高 p 模擬加入無用特徵：觀察 R² 不變但 Adjusted R² 如何下降！</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Regression Metrics Cards -->
+          <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5">
+              <div class="text-xs font-bold text-emerald-800">MAE 平均絕對誤差</div>
+              <div id="rm-mae" class="text-xl font-bold font-mono text-emerald-950 my-1">--</div>
+              <div class="text-[11px] text-emerald-700 font-mono">Σ|eᵢ|/n</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <div class="text-xs font-bold text-slate-700">MSE 均方誤差</div>
+              <div id="rm-mse" class="text-xl font-bold font-mono text-slate-900 my-1">--</div>
+              <div class="text-[11px] text-slate-500 font-mono">Σeᵢ²/n</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <div class="text-xs font-bold text-slate-700">RMSE 均方根誤差</div>
+              <div id="rm-rmse" class="text-xl font-bold font-mono text-slate-900 my-1">--</div>
+              <div class="text-[11px] text-slate-500 font-mono">√MSE</div>
+            </div>
+            <div class="bg-emerald-600 text-white rounded-xl p-3.5 shadow-sm">
+              <div class="text-xs font-bold text-emerald-100">R² 決定係數</div>
+              <div id="rm-r2" class="text-xl font-bold font-mono my-1">--</div>
+              <div class="text-[11px] text-emerald-100 font-mono">1 - SSres/SStot</div>
+            </div>
+            <div class="bg-teal-50/70 border border-teal-200 rounded-xl p-3.5">
+              <div class="text-xs font-bold text-teal-800">Adjusted R²</div>
+              <div id="rm-adjr2" class="text-xl font-bold font-mono text-teal-950 my-1">--</div>
+              <div class="text-[11px] text-teal-700 font-mono">懲罰特徵數 p</div>
+            </div>
+            <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <div class="text-xs font-bold text-slate-700">MAPE 百分比誤差</div>
+              <div id="rm-mape" class="text-xl font-bold font-mono text-slate-900 my-1">--</div>
+              <div class="text-[11px] text-slate-500 font-mono">Σ|eᵢ/yᵢ|/n</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Error Penalty Curve Comparison (MAE vs MSE vs Huber) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
+        <h3 class="font-bold text-slate-800 text-lg mb-1">2. 誤差懲罰曲線比較：MAE vs MSE vs Huber Loss (δ = 1.5)</h3>
+        <p class="text-xs text-slate-500 mb-4">拖動殘差滑桿 <code class="font-mono">e</code>，直觀對比三種損失函數面對大誤差（異常值）時的懲罰成長速度。</p>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div class="lg:col-span-7">
+            <div class="w-full h-64 rounded-xl border border-slate-200 bg-slate-50 overflow-hidden">
+              <canvas id="loss-curve-canvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+          <div class="lg:col-span-5 space-y-4">
+            <div class="bg-emerald-50/60 border border-emerald-100 rounded-xl p-4">
+              <div class="flex justify-between text-xs font-semibold text-slate-700 mb-2">
+                <span>當前殘差 e = y - ŷ</span>
+                <span id="err-e-val" class="font-mono text-emerald-700 font-bold">+3.00</span>
+              </div>
+              <input id="err-e-slider" type="range" min="-5.0" max="5.0" step="0.1" value="3.0" class="w-full slider-emerald" oninput="renderLossCurves()" />
+            </div>
+            <div class="space-y-2.5 text-sm">
+              <div class="flex items-center justify-between p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                <span class="font-bold text-emerald-800">MAE = |e| (線性成長)</span>
+                <span id="lc-mae" class="font-mono font-bold text-emerald-900">3.00</span>
+              </div>
+              <div class="flex items-center justify-between p-3 rounded-xl bg-rose-50 border border-rose-200">
+                <span class="font-bold text-rose-800">MSE = e² (平方爆炸)</span>
+                <span id="lc-mse" class="font-mono font-bold text-rose-900">9.00</span>
+              </div>
+              <div class="flex items-center justify-between p-3 rounded-xl bg-indigo-50 border border-indigo-200">
+                <span class="font-bold text-indigo-800">Huber Loss (δ=1.5 折衷)</span>
+                <span id="lc-huber" class="font-mono font-bold text-indigo-900">3.38</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Regression scikit-learn Code -->
+      <div class="bg-slate-900 rounded-2xl border border-slate-800 shadow-md overflow-hidden">
+        <div class="px-5 py-3.5 bg-slate-950/70 border-b border-slate-800 flex items-center justify-between gap-3">
+          <h3 class="text-sm font-bold text-slate-100">3. 迴歸評估指標 Python 程式碼展示 (scikit-learn)</h3>
+          <button onclick="copyCode('reg')" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition-colors cursor-pointer">
+            <span id="copy-reg-text">複製程式碼</span>
+          </button>
+        </div>
+        <div class="p-5 overflow-x-auto">
+          <pre class="font-mono text-xs sm:text-sm leading-relaxed text-slate-200"><code id="reg-code-block"></code></pre>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Hidden textarea for safe clipboard copying -->
+  <textarea id="clipboard-helper" class="fixed -top-96 left-0 opacity-0 pointer-events-none" aria-hidden="true"></textarea>
+
+  <script>
+    // =========================================================================
+    // 1. TAB NAVIGATION & SCENARIO RECOMMENDER
+    // =========================================================================
+    let activeTab = 'overview';
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isAct = btn.dataset.tab === tab;
+        if (isAct) {
+          const colorCls = tab === 'regression' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-indigo-600 text-white shadow-sm';
+          btn.className = `tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all ${colorCls}`;
+        } else {
+          btn.className = 'tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-all text-slate-600 hover:text-slate-900 hover:bg-white/70';
+        }
+      });
+
+      document.getElementById('tab-overview').classList.toggle('hidden', tab !== 'overview');
+      document.getElementById('tab-classification').classList.toggle('hidden', tab !== 'classification');
+      document.getElementById('tab-regression').classList.toggle('hidden', tab !== 'regression');
+
+      if (tab === 'classification') {
+        requestAnimationFrame(() => {
+          updateClassification();
+          renderLogLoss();
+        });
+      } else if (tab === 'regression') {
+        requestAnimationFrame(() => {
+          renderRegSandbox();
+          renderLossCurves();
+        });
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    const SCENARIOS = {
+      fraud: {
+        type: 'classification',
+        metrics: ['pr_auc', 'f1', 'recall'],
+        badges: ['PR-AUC (AP)', 'F1-Score', 'Recall'],
+        reason: '在信用卡詐欺等極度不平衡資料（正樣本僅佔 1%~5%）中，PR-AUC 與 F1-Score 完全聚焦於少數正樣本的精確率與召回率，能真實反映模型抓出詐欺交易的能力。',
+        warning: '避坑提醒：切勿使用 Accuracy！即使模型全部預測為「正常交易」，準確率也能高達 95% 以上，完全失去意義。',
+        preset: 'fraud'
+      },
+      cancer: {
+        type: 'classification',
+        metrics: ['recall', 'pr_auc'],
+        badges: ['Recall (TPR) 優先', 'PR-AUC'],
+        reason: '醫療癌症初篩的首要目標是「寧可誤報進一步檢查，也絕不能漏掉任何一位真實病患 (降低 FN)」，因此應優先最大化 Recall 並適度調低決策閾值 τ。',
+        warning: '避坑提醒：單看 Recall 時若閾值設太低會造成大量誤報 (FP)，實務上需搭配 Precision 確認複檢醫療量能。',
+        preset: 'medical'
+      },
+      spam: {
+        type: 'classification',
+        metrics: ['precision', 'specificity'],
+        badges: ['Precision 優先', 'Specificity (TNR)'],
+        reason: '將重要客戶信件誤判為垃圾郵件 (FP) 的代價遠高於漏掉一封廣告信 (FN)，因此必須確保高 Precision，並調高決策閾值 τ。',
+        warning: '避坑提醒：請注意不要讓 Recall 掉得太低，否則過濾系統會形同虛設。',
+        preset: 'spam'
+      },
+      outlier: {
+        type: 'regression',
+        metrics: ['mae'],
+        badges: ['MAE (平均絕對誤差)', 'Huber Loss'],
+        reason: '房價資料常包含少數天價豪宅（極端異常值）。MAE 對誤差採線性懲罰，不會像 MSE/RMSE 一樣因平方效應而被少數異常值劇烈拉偏。',
+        warning: '避坑提醒：若使用 MSE/RMSE 評估含異常值資料，模型會為了遷就豪宅而犧牲大多數一般住宅的預測準確度。'
+      },
+      exec: {
+        type: 'regression',
+        metrics: ['mape', 'r2'],
+        badges: ['MAPE (百分比誤差)', 'R² (決定係數)'],
+        reason: '向非技術主管簡報時，「平均誤差為 4.5% (MAPE)」或「模型解釋了 88% 的銷量變異 (R²)」遠比「MSE = 14200」更容易理解與做商業決策。',
+        warning: '避坑提醒：使用 MAPE 前務必確認真實目標值 y 不會出現 0 或極接近 0 的數值。'
+      }
+    };
+
+    function selectScenario(key) {
+      document.querySelectorAll('.sc-btn').forEach(b => {
+        const active = b.dataset.sc === key;
+        b.classList.toggle('ring-2', active);
+        b.classList.toggle('ring-indigo-500', active);
+        b.classList.toggle('bg-indigo-50', active);
+        b.classList.toggle('border-indigo-400', active);
+      });
+
+      document.querySelectorAll('.metric-row').forEach(r => {
+        r.classList.remove('bg-indigo-50/90', 'bg-emerald-50/90');
+      });
+
+      const box = document.getElementById('scenario-result');
+      if (!key) {
+        box.classList.add('hidden');
+        return;
+      }
+
+      const sc = SCENARIOS[key];
+      const isCls = sc.type === 'classification';
+      box.className = `rounded-xl p-5 border transition-all ${isCls ? 'bg-indigo-50/70 border-indigo-200 text-indigo-950' : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'}`;
+
+      document.getElementById('sc-badges').innerHTML =
+        `<span class="text-xs font-bold mr-1">推薦指標：</span>` +
+        sc.badges.map(b => `<span class="px-2.5 py-1 rounded-full text-xs font-bold ${isCls ? 'bg-indigo-600 text-white' : 'bg-emerald-600 text-white'}">${b}</span>`).join('');
+
+      const gotoBtn = document.getElementById('sc-goto-btn');
+      gotoBtn.className = `self-start sm:self-auto px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white transition-colors ${isCls ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-emerald-600 hover:bg-emerald-700'}`;
+      gotoBtn.textContent = isCls ? '前往分類實驗室驗證 →' : '前往迴歸實驗室驗證 →';
+      gotoBtn.onclick = () => {
+        switchTab(sc.type);
+        if (isCls && sc.preset) applyClsPreset(sc.preset);
+      };
+
+      document.getElementById('sc-reason').textContent = sc.reason;
+      document.getElementById('sc-warning').textContent = sc.warning;
+
+      sc.metrics.forEach(m => {
+        const row = document.querySelector(`.metric-row[data-metric="${m}"]`);
+        if (row) row.classList.add(isCls ? 'bg-indigo-50/90' : 'bg-emerald-50/90');
+      });
+    }
+
+    // =========================================================================
+    // 2. CLASSIFICATION METRICS LAB ENGINE
+    // =========================================================================
+    let clsData = []; // { score: [0,1], y: 0|1 }
+
+    // Deterministic pseudo-random generator for clean, stable visual curves
+    function mulberry32(seed) {
+      return function () {
+        let t = (seed += 0x6d2b79f5);
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function randnSeeded(rng) {
+      let u = 0, v = 0;
+      while (u === 0) u = rng();
+      while (v === 0) v = rng();
+      return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+    }
+
+    function regenClsData() {
+      const sep = parseFloat(document.getElementById('cls-sep').value);
+      const posPct = parseInt(document.getElementById('cls-pos').value);
+      document.getElementById('cls-sep-val').textContent = sep.toFixed(1);
+      document.getElementById('cls-pos-val').textContent = `${posPct}%`;
+
+      const n = 200;
+      const nPos = Math.round((n * posPct) / 100);
+      const nNeg = n - nPos;
+      const rng = mulberry32(20261224);
+
+      clsData = [];
+      const sigmoid = z => 1 / (1 + Math.exp(-z));
+      for (let i = 0; i < nPos; i++) {
+        const z = sep * 0.75 + randnSeeded(rng) * 0.95;
+        clsData.push({ score: Math.max(0.005, Math.min(0.995, sigmoid(z))), y: 1 });
+      }
+      for (let i = 0; i < nNeg; i++) {
+        const z = -sep * 0.75 + randnSeeded(rng) * 0.95;
+        clsData.push({ score: Math.max(0.005, Math.min(0.995, sigmoid(z))), y: 0 });
+      }
+      updateClassification();
+    }
+
+    function applyClsPreset(name) {
+      const tauEl = document.getElementById('cls-tau');
+      const sepEl = document.getElementById('cls-sep');
+      const posEl = document.getElementById('cls-pos');
+      if (name === 'balanced') {
+        posEl.value = 50; sepEl.value = 2.0; tauEl.value = 0.50;
+      } else if (name === 'fraud') {
+        posEl.value = 5; sepEl.value = 1.2; tauEl.value = 0.55;
+      } else if (name === 'medical') {
+        posEl.value = 25; sepEl.value = 1.8; tauEl.value = 0.22;
+      } else if (name === 'spam') {
+        posEl.value = 35; sepEl.value = 1.8; tauEl.value = 0.78;
+      }
+      regenClsData();
+    }
+
+    function evalAtThreshold(data, tau) {
+      let tp = 0, fp = 0, fn = 0, tn = 0;
+      for (const d of data) {
+        const pred = d.score >= tau ? 1 : 0;
+        if (d.y === 1 && pred === 1) tp++;
+        else if (d.y === 0 && pred === 1) fp++;
+        else if (d.y === 1 && pred === 0) fn++;
+        else tn++;
+      }
+      const total = data.length || 1;
+      const acc = (tp + tn) / total;
+      const prec = tp + fp > 0 ? tp / (tp + fp) : 0;
+      const rec = tp + fn > 0 ? tp / (tp + fn) : 0;
+      const spec = tn + fp > 0 ? tn / (tn + fp) : 0;
+      const fpr = fp + tn > 0 ? fp / (fp + tn) : 0;
+      const f1 = prec + rec > 0 ? (2 * prec * rec) / (prec + rec) : 0;
+      return { tp, fp, fn, tn, acc, prec, rec, spec, fpr, f1 };
+    }
+
+    function computeCurves(data) {
+      const sorted = [...data].sort((a, b) => b.score - a.score);
+      const totalPos = sorted.filter(d => d.y === 1).length || 1;
+      const totalNeg = sorted.length - totalPos || 1;
+
+      const roc = [{ fpr: 0, tpr: 0 }];
+      const pr = [{ rec: 0, prec: 1 }];
+
+      let tp = 0, fp = 0;
+      for (let i = 0; i < sorted.length; i++) {
+        if (sorted[i].y === 1) tp++;
+        else fp++;
+        const tpr = tp / totalPos;
+        const fpr = fp / totalNeg;
+        const prec = tp / (tp + fp);
+        roc.push({ fpr, tpr });
+        pr.push({ rec: tpr, prec });
+      }
+      roc.push({ fpr: 1, tpr: 1 });
+
+      // Trapezoidal AUC for ROC
+      let rocAuc = 0;
+      for (let i = 1; i < roc.length; i++) {
+        rocAuc += ((roc[i].fpr - roc[i - 1].fpr) * (roc[i].tpr + roc[i - 1].tpr)) / 2;
+      }
+
+      // Average Precision (step integration for PR-AUC)
+      let prAuc = 0;
+      for (let i = 1; i < pr.length; i++) {
+        prAuc += (pr[i].rec - pr[i - 1].rec) * pr[i].prec;
+      }
+
+      return { roc, pr, rocAuc, prAuc };
+    }
+
+    function updateClassification() {
+      const tau = parseFloat(document.getElementById('cls-tau').value);
+      const posPct = parseInt(document.getElementById('cls-pos').value);
+      document.getElementById('cls-tau-val').textContent = tau.toFixed(2);
+
+      const m = evalAtThreshold(clsData, tau);
+      const n = clsData.length || 1;
+
+      // Update Confusion Matrix
+      document.getElementById('cm-tp').textContent = m.tp;
+      document.getElementById('cm-fp').textContent = m.fp;
+      document.getElementById('cm-fn').textContent = m.fn;
+      document.getElementById('cm-tn').textContent = m.tn;
+      document.getElementById('cm-tp-pct').textContent = `${((m.tp / n) * 100).toFixed(1)}%`;
+      document.getElementById('cm-fp-pct').textContent = `${((m.fp / n) * 100).toFixed(1)}%`;
+      document.getElementById('cm-fn-pct').textContent = `${((m.fn / n) * 100).toFixed(1)}%`;
+      document.getElementById('cm-tn-pct').textContent = `${((m.tn / n) * 100).toFixed(1)}%`;
+
+      // Dynamic heatmap tinting
+      document.getElementById('cm-tp-cell').style.backgroundColor = `rgba(99, 102, 241, ${0.08 + (m.tp / n) * 0.45})`;
+      document.getElementById('cm-tn-cell').style.backgroundColor = `rgba(100, 116, 139, ${0.06 + (m.tn / n) * 0.35})`;
+      document.getElementById('cm-fp-cell').style.backgroundColor = `rgba(244, 63, 94, ${0.06 + (m.fp / n) * 0.55})`;
+      document.getElementById('cm-fn-cell').style.backgroundColor = `rgba(245, 158, 11, ${0.06 + (m.fn / n) * 0.55})`;
+
+      // Update Metric Cards
+      document.getElementById('m-acc').textContent = `${(m.acc * 100).toFixed(1)}%`;
+      document.getElementById('m-prec').textContent = m.tp + m.fp > 0 ? m.prec.toFixed(3) : 'N/A';
+      document.getElementById('m-rec').textContent = m.rec.toFixed(3);
+      document.getElementById('m-spec').textContent = m.spec.toFixed(3);
+      document.getElementById('m-f1').textContent = m.f1.toFixed(3);
+      document.getElementById('m-fpr').textContent = m.fpr.toFixed(3);
+
+      // Accuracy Trap Alert
+      const trap = posPct <= 15 && m.acc >= 0.82 && m.f1 < 0.62;
+      document.getElementById('accuracy-trap-alert').classList.toggle('hidden', !trap);
+
+      // Render Distribution & Curves
+      renderClsDistCanvas(tau);
+      const curves = computeCurves(clsData);
+      document.getElementById('val-roc-auc').textContent = curves.rocAuc.toFixed(3);
+      document.getElementById('val-pr-auc').textContent = curves.prAuc.toFixed(3);
+      renderRocCanvas(curves.roc, m.fpr, m.rec);
+      renderPrCanvas(curves.pr, m.rec, m.tp + m.fp > 0 ? m.prec : 1, posPct / 100);
+    }
+
+    function setupCanvas(id) {
+      const c = document.getElementById(id);
+      if (!c) return null;
+      const rect = c.parentElement.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(180, Math.floor(rect.width));
+      const h = Math.max(140, Math.floor(rect.height));
+      c.width = w * dpr;
+      c.height = h * dpr;
+      const ctx = c.getContext('2d');
+      ctx.scale(dpr, dpr);
+      return { ctx, w, h };
+    }
+
+    function renderClsDistCanvas(tau) {
+      const s = setupCanvas('cls-dist-canvas');
+      if (!s) return;
+      const { ctx, w, h } = s;
+      const padL = 36, padR = 16, padT = 26, padB = 30;
+      const pw = w - padL - padR;
+      const ph = h - padT - padB;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Binning into 20 bins
+      const bins = 20;
+      const posH = new Array(bins).fill(0);
+      const negH = new Array(bins).fill(0);
+      for (const d of clsData) {
+        const idx = Math.min(bins - 1, Math.floor(d.score * bins));
+        if (d.y === 1) posH[idx]++;
+        else negH[idx]++;
+      }
+      const maxCount = Math.max(5, ...posH, ...negH);
+      const bw = pw / bins;
+
+      // Draw bars
+      for (let i = 0; i < bins; i++) {
+        const x = padL + i * bw;
+        const hNeg = (negH[i] / maxCount) * ph;
+        const hPos = (posH[i] / maxCount) * ph;
+
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.55)';
+        ctx.fillRect(x + 1, padT + ph - hNeg, bw - 2, hNeg);
+
+        ctx.fillStyle = 'rgba(79, 70, 229, 0.55)';
+        ctx.fillRect(x + 1, padT + ph - hPos, bw - 2, hPos);
+      }
+
+      // Axes
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, padT + ph);
+      ctx.lineTo(padL + pw, padT + ph);
+      ctx.stroke();
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '11px "JetBrains Mono", monospace';
+      for (let t = 0; t <= 1; t += 0.25) {
+        const tx = padL + t * pw;
+        ctx.fillText(t.toFixed(2), tx - 12, h - 10);
+      }
+
+      // Threshold Line
+      const tauX = padL + tau * pw;
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(tauX, padT - 6);
+      ctx.lineTo(tauX, padT + ph);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Region Labels
+      ctx.font = 'bold 11px "Noto Sans TC", sans-serif';
+      if (tau > 0.16) {
+        ctx.fillStyle = '#475569';
+        ctx.fillText('← 預測為負 (TN / FN)', padL + 8, padT + 14);
+      }
+      if (tau < 0.84) {
+        ctx.fillStyle = '#4338ca';
+        ctx.fillText('預測為正 (TP / FP) →', Math.min(tauX + 8, w - 125), padT + 14);
+      }
+    }
+
+    function renderRocCanvas(roc, curFpr, curTpr) {
+      const s = setupCanvas('roc-canvas');
+      if (!s) return;
+      const { ctx, w, h } = s;
+      const pad = 42;
+      const pw = w - pad - 18;
+      const ph = h - pad - 18;
+      const toX = v => pad + v * pw;
+      const toY = v => 18 + (1 - v) * ph;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const f = i / 4;
+        ctx.beginPath();
+        ctx.moveTo(toX(f), toY(0)); ctx.lineTo(toX(f), toY(1));
+        ctx.moveTo(toX(0), toY(f)); ctx.lineTo(toX(1), toY(f));
+        ctx.stroke();
+      }
+
+      // Diagonal random baseline
+      ctx.strokeStyle = '#94a3b8';
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(toX(0), toY(0)); ctx.lineTo(toX(1), toY(1));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Area under ROC
+      ctx.fillStyle = 'rgba(79, 70, 229, 0.12)';
+      ctx.beginPath();
+      ctx.moveTo(toX(0), toY(0));
+      roc.forEach(p => ctx.lineTo(toX(p.fpr), toY(p.tpr)));
+      ctx.lineTo(toX(1), toY(0));
+      ctx.closePath();
+      ctx.fill();
+
+      // ROC Curve
+      ctx.strokeStyle = '#4f46e5';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      roc.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(toX(p.fpr), toY(p.tpr));
+        else ctx.lineTo(toX(p.fpr), toY(p.tpr));
+      });
+      ctx.stroke();
+
+      // Current Operating Point
+      ctx.beginPath();
+      ctx.arc(toX(curFpr), toY(curTpr), 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      // Labels
+      ctx.fillStyle = '#475569';
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.fillText('FPR (誤報率)', w / 2 - 36, h - 8);
+      ctx.save();
+      ctx.translate(14, h / 2 + 28);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('TPR (召回率)', 0, 0);
+      ctx.restore();
+    }
+
+    function renderPrCanvas(pr, curRec, curPrec, baseline) {
+      const s = setupCanvas('pr-canvas');
+      if (!s) return;
+      const { ctx, w, h } = s;
+      const pad = 42;
+      const pw = w - pad - 18;
+      const ph = h - pad - 18;
+      const toX = v => pad + v * pw;
+      const toY = v => 18 + (1 - v) * ph;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const f = i / 4;
+        ctx.beginPath();
+        ctx.moveTo(toX(f), toY(0)); ctx.lineTo(toX(f), toY(1));
+        ctx.moveTo(toX(0), toY(f)); ctx.lineTo(toX(1), toY(f));
+        ctx.stroke();
+      }
+
+      // Positive rate baseline
+      ctx.strokeStyle = '#94a3b8';
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(toX(0), toY(baseline)); ctx.lineTo(toX(1), toY(baseline));
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Area under PR
+      ctx.fillStyle = 'rgba(124, 58, 237, 0.12)';
+      ctx.beginPath();
+      ctx.moveTo(toX(0), toY(0));
+      pr.forEach(p => ctx.lineTo(toX(p.rec), toY(p.prec)));
+      ctx.lineTo(toX(1), toY(0));
+      ctx.closePath();
+      ctx.fill();
+
+      // PR Curve
+      ctx.strokeStyle = '#7c3aed';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      pr.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(toX(p.rec), toY(p.prec));
+        else ctx.lineTo(toX(p.rec), toY(p.prec));
+      });
+      ctx.stroke();
+
+      // Current Operating Point
+      ctx.beginPath();
+      ctx.arc(toX(curRec), toY(curPrec), 7, 0, Math.PI * 2);
+      ctx.fillStyle = '#f59e0b';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#ffffff';
+      ctx.stroke();
+
+      // Labels
+      ctx.fillStyle = '#475569';
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.fillText('Recall (召回率)', w / 2 - 42, h - 8);
+      ctx.save();
+      ctx.translate(14, h / 2 + 38);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText('Precision (精確率)', 0, 0);
+      ctx.restore();
+    }
+
+    function renderLogLoss() {
+      const p = parseFloat(document.getElementById('ll-p-slider').value);
+      const loss = -Math.log(p);
+      document.getElementById('ll-p-val').textContent = p.toFixed(2);
+      document.getElementById('ll-loss-val').textContent = loss.toFixed(3);
+
+      const box = document.getElementById('ll-status-box');
+      const title = document.getElementById('ll-status-title');
+      const desc = document.getElementById('ll-status-desc');
+      if (p >= 0.7) {
+        box.className = 'rounded-xl p-4 border bg-emerald-50 border-emerald-200 text-emerald-900 flex flex-col justify-center';
+        title.textContent = '自信且正確';
+        desc.textContent = '損失極小，模型校準良好';
+      } else if (p >= 0.3) {
+        box.className = 'rounded-xl p-4 border bg-amber-50 border-amber-200 text-amber-900 flex flex-col justify-center';
+        title.textContent = '不確定區間';
+        desc.textContent = '受到中度對數懲罰';
+      } else {
+        box.className = 'rounded-xl p-4 border bg-rose-50 border-rose-200 text-rose-900 flex flex-col justify-center';
+        title.textContent = '自信地猜錯！';
+        desc.textContent = '損失急劇飆升，遭受極重懲罰';
+      }
+
+      const s = setupCanvas('logloss-canvas');
+      if (!s) return;
+      const { ctx, w, h } = s;
+      const padL = 42, padR = 16, padT = 16, padB = 30;
+      const pw = w - padL - padR;
+      const ph = h - padT - padB;
+      const maxLoss = 5.0;
+      const toX = v => padL + v * pw;
+      const toY = l => padT + (1 - Math.min(maxLoss, l) / maxLoss) * ph;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Axes
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + ph); ctx.lineTo(padL + pw, padT + ph);
+      ctx.stroke();
+
+      // Curve -ln(p)
+      ctx.strokeStyle = '#4f46e5';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      for (let i = 1; i <= 100; i++) {
+        const pv = i / 100;
+        const lv = -Math.log(pv);
+        if (i === 1) ctx.moveTo(toX(pv), toY(lv));
+        else ctx.lineTo(toX(pv), toY(lv));
+      }
+      ctx.stroke();
+
+      // Current point
+      ctx.beginPath();
+      ctx.arc(toX(p), toY(loss), 6.5, 0, Math.PI * 2);
+      ctx.fillStyle = '#e11d48';
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.fillText('預測機率 p (0 → 1)', w / 2 - 48, h - 8);
+      ctx.fillText('Loss', 8, padT + 10);
+    }
+
+    // =========================================================================
+    // 3. REGRESSION METRICS LAB ENGINE
+    // =========================================================================
+    let regPoints = [];
+    let regM = 0.8;
+    let regB = 1.0;
+    let draggingIdx = -1;
+
+    function resetRegData() {
+      regPoints = [
+        { x: 1.0, y: 1.9 }, { x: 1.8, y: 2.3 }, { x: 2.5, y: 3.2 },
+        { x: 3.3, y: 3.5 }, { x: 4.1, y: 4.4 }, { x: 5.0, y: 4.8 },
+        { x: 5.9, y: 5.9 }, { x: 6.7, y: 6.2 }, { x: 7.5, y: 7.2 },
+        { x: 8.3, y: 7.5 }, { x: 9.0, y: 8.4 }
+      ];
+      fitRegOLS();
+    }
+
+    function addRegOutlier() {
+      regPoints.push({ x: 8.6, y: 1.2 });
+      updateRegMetrics();
+      renderRegSandbox();
+    }
+
+    function fitRegOLS() {
+      const n = regPoints.length;
+      if (n < 2) return;
+      let sx = 0, sy = 0, sxx = 0, sxy = 0;
+      for (const p of regPoints) {
+        sx += p.x; sy += p.y; sxx += p.x * p.x; sxy += p.x * p.y;
+      }
+      const denom = n * sxx - sx * sx;
+      if (Math.abs(denom) > 1e-9) {
+        regM = (n * sxy - sx * sy) / denom;
+        regB = (sy - regM * sx) / n;
+      }
+      syncRegSliders();
+      updateRegMetrics();
+      renderRegSandbox();
+    }
+
+    // Fast IRLS / coordinate refinement for L1 (MAE) best fit
+    function fitRegMAE() {
+      const n = regPoints.length;
+      if (n < 2) return;
+      let m = regM, b = regB;
+      const lossL1 = (mm, bb) => regPoints.reduce((s, p) => s + Math.abs(p.y - (mm * p.x + bb)), 0);
+      let stepM = 0.4, stepB = 0.8;
+      let best = lossL1(m, b);
+      for (let iter = 0; iter < 45; iter++) {
+        let improved = false;
+        for (const [dm, db] of [[stepM, 0], [-stepM, 0], [0, stepB], [0, -stepB], [stepM, -stepB], [-stepM, stepB]]) {
+          const l = lossL1(m + dm, b + db);
+          if (l < best) {
+            best = l; m += dm; b += db; improved = true;
+          }
+        }
+        if (!improved) { stepM *= 0.6; stepB *= 0.6; }
+      }
+      regM = m; regB = b;
+      syncRegSliders();
+      updateRegMetrics();
+      renderRegSandbox();
+    }
+
+    function syncRegSliders() {
+      const mEl = document.getElementById('reg-m-slider');
+      const bEl = document.getElementById('reg-b-slider');
+      mEl.value = Math.max(-1.5, Math.min(2.5, regM));
+      bEl.value = Math.max(-2.0, Math.min(8.0, regB));
+      document.getElementById('reg-m-val').textContent = regM.toFixed(2);
+      document.getElementById('reg-b-val').textContent = regB.toFixed(2);
+    }
+
+    function onManualLineChange() {
+      regM = parseFloat(document.getElementById('reg-m-slider').value);
+      regB = parseFloat(document.getElementById('reg-b-slider').value);
+      document.getElementById('reg-m-val').textContent = regM.toFixed(2);
+      document.getElementById('reg-b-val').textContent = regB.toFixed(2);
+      updateRegMetrics();
+      renderRegSandbox();
+    }
+
+    function updateRegMetrics() {
+      const n = regPoints.length;
+      document.getElementById('reg-pt-count').textContent = `n = ${n}`;
+      const pFeat = parseInt(document.getElementById('reg-p-slider').value);
+      document.getElementById('reg-p-val').textContent = `p = ${pFeat}`;
+
+      if (n < 2) {
+        ['rm-mae', 'rm-mse', 'rm-rmse', 'rm-r2', 'rm-adjr2', 'rm-mape'].forEach(id => {
+          document.getElementById(id).textContent = '--';
+        });
+        return;
+      }
+
+      let sumAbs = 0, sumSq = 0, yMean = 0, sumMape = 0, nearZero = false;
+      for (const pt of regPoints) yMean += pt.y;
+      yMean /= n;
+
+      let ssTot = 0;
+      for (const pt of regPoints) {
+        const pred = regM * pt.x + regB;
+        const err = pt.y - pred;
+        sumAbs += Math.abs(err);
+        sumSq += err * err;
+        ssTot += (pt.y - yMean) * (pt.y - yMean);
+        if (Math.abs(pt.y) < 0.25) nearZero = true;
+        if (Math.abs(pt.y) > 1e-6) sumMape += Math.abs(err / pt.y);
+      }
+
+      const mae = sumAbs / n;
+      const mse = sumSq / n;
+      const rmse = Math.sqrt(mse);
+      const r2 = ssTot > 1e-9 ? 1 - sumSq / ssTot : 1;
+      const adjR2 = n > pFeat + 1 ? 1 - ((1 - r2) * (n - 1)) / (n - pFeat - 1) : NaN;
+      const mape = (sumMape / n) * 100;
+
+      document.getElementById('rm-mae').textContent = mae.toFixed(3);
+      document.getElementById('rm-mse').textContent = mse.toFixed(3);
+      document.getElementById('rm-rmse').textContent = rmse.toFixed(3);
+      document.getElementById('rm-r2').textContent = r2.toFixed(3);
+      document.getElementById('rm-adjr2').textContent = isNaN(adjR2) ? 'n ≤ p+1' : adjR2.toFixed(3);
+      document.getElementById('rm-mape').textContent = nearZero && mape > 999 ? '>999%' : `${mape.toFixed(1)}%`;
+
+      document.getElementById('mape-trap-alert').classList.toggle('hidden', !nearZero);
+    }
+
+    function renderRegSandbox() {
+      const s = setupCanvas('reg-sandbox-canvas');
+      if (!s) return;
+      const { ctx, w, h } = s;
+      const toX = x => (x / 10) * w;
+      const toY = y => ((11 - y) / 12) * h;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Grid
+      ctx.strokeStyle = '#f1f5f9';
+      ctx.lineWidth = 1;
+      for (let gx = 1; gx < 10; gx++) {
+        ctx.beginPath(); ctx.moveTo(toX(gx), 0); ctx.lineTo(toX(gx), h); ctx.stroke();
+      }
+      for (let gy = 0; gy <= 10; gy++) {
+        ctx.beginPath(); ctx.moveTo(0, toY(gy)); ctx.lineTo(w, toY(gy)); ctx.stroke();
+      }
+      // y = 0 axis highlight
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(0, toY(0)); ctx.lineTo(w, toY(0)); ctx.stroke();
+
+      const showRes = document.getElementById('tog-res').checked;
+      const showSq = document.getElementById('tog-sq').checked;
+      const showMean = document.getElementById('tog-mean').checked;
+
+      // Mean baseline y_bar
+      if (showMean && regPoints.length > 0) {
+        const yMean = regPoints.reduce((a, p) => a + p.y, 0) / regPoints.length;
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([6, 5]);
+        ctx.beginPath();
+        ctx.moveTo(0, toY(yMean)); ctx.lineTo(w, toY(yMean));
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      // Squared error boxes (MSE)
+      if (showSq) {
+        regPoints.forEach(p => {
+          const pred = regM * p.x + regB;
+          const cx = toX(p.x), cy = toY(p.y), py = toY(pred);
+          const side = Math.abs(cy - py);
+          ctx.fillStyle = 'rgba(244, 63, 94, 0.14)';
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.45)';
+          ctx.lineWidth = 1;
+          ctx.fillRect(cx, Math.min(cy, py), side, side);
+          ctx.strokeRect(cx, Math.min(cy, py), side, side);
+        });
+      }
+
+      // Residual lines (MAE)
+      if (showRes) {
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.75)';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([4, 3]);
+        regPoints.forEach(p => {
+          const pred = regM * p.x + regB;
+          ctx.beginPath();
+          ctx.moveTo(toX(p.x), toY(p.y));
+          ctx.lineTo(toX(p.x), toY(pred));
+          ctx.stroke();
+        });
+        ctx.setLineDash([]);
+      }
+
+      // Regression line
+      ctx.strokeStyle = '#059669';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(toX(0), toY(regB));
+      ctx.lineTo(toX(10), toY(regM * 10 + regB));
+      ctx.stroke();
+
+      // Points
+      regPoints.forEach((p, idx) => {
+        const cx = toX(p.x), cy = toY(p.y);
+        ctx.beginPath();
+        ctx.arc(cx, cy, idx === draggingIdx ? 7.5 : 6, 0, Math.PI * 2);
+        ctx.fillStyle = idx === draggingIdx ? '#059669' : '#0f172a';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+      });
+    }
+
+    // Sandbox Pointer Interactions (Drag / Add / Right-click Remove)
+    const regCanvas = document.getElementById('reg-sandbox-canvas');
+    function getRegCoord(e) {
+      const rect = regCanvas.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const x = ((clientX - rect.left) / rect.width) * 10;
+      const y = 11 - ((clientY - rect.top) / rect.height) * 12;
+      return { x: Math.max(0.1, Math.min(9.9, x)), y: Math.max(-0.9, Math.min(10.9, y)) };
+    }
+
+    function findRegHit(x, y) {
+      let best = -1, minD = 0.45;
+      regPoints.forEach((p, idx) => {
+        const d = Math.hypot(p.x - x, p.y - y);
+        if (d < minD) { minD = d; best = idx; }
+      });
+      return best;
+    }
+
+    regCanvas.addEventListener('mousedown', (e) => {
+      if (e.button === 2) return;
+      const { x, y } = getRegCoord(e);
+      const hit = findRegHit(x, y);
+      if (hit !== -1) {
+        draggingIdx = hit;
+      } else {
+        regPoints.push({ x, y });
+        draggingIdx = regPoints.length - 1;
+        updateRegMetrics();
+      }
+      renderRegSandbox();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (draggingIdx === -1) return;
+      const { x, y } = getRegCoord(e);
+      regPoints[draggingIdx] = { x, y };
+      updateRegMetrics();
+      renderRegSandbox();
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (draggingIdx !== -1) {
+        draggingIdx = -1;
+        renderRegSandbox();
+      }
+    });
+
+    regCanvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const { x, y } = getRegCoord(e);
+      const hit = findRegHit(x, y);
+      if (hit !== -1) {
+        regPoints.splice(hit, 1);
+        updateRegMetrics();
+        renderRegSandbox();
+      }
+    });
+
+    // Touch drag support
+    regCanvas.addEventListener('touchstart', (e) => {
+      const { x, y } = getRegCoord(e);
+      const hit = findRegHit(x, y);
+      if (hit !== -1) draggingIdx = hit;
+      else {
+        regPoints.push({ x, y });
+        draggingIdx = regPoints.length - 1;
+        updateRegMetrics();
+      }
+      renderRegSandbox();
+    }, { passive: true });
+
+    regCanvas.addEventListener('touchmove', (e) => {
+      if (draggingIdx === -1) return;
+      const { x, y } = getRegCoord(e);
+      regPoints[draggingIdx] = { x, y };
+      updateRegMetrics();
+      renderRegSandbox();
+    }, { passive: true });
+
+    regCanvas.addEventListener('touchend', () => {
+      draggingIdx = -1;
+      renderRegSandbox();
+    });
+
+    // Error Penalty Curve Comparison (MAE vs MSE vs Huber)
+    function huberLoss(e, delta = 1.5) {
+      const a = Math.abs(e);
+      return a <= delta ? 0.5 * a * a : delta * (a - 0.5 * delta);
+    }
+
+    function renderLossCurves() {
+      const eVal = parseFloat(document.getElementById('err-e-slider').value);
+      document.getElementById('err-e-val').textContent = `${eVal >= 0 ? '+' : ''}${eVal.toFixed(1)}`;
+      document.getElementById('lc-mae').textContent = Math.abs(eVal).toFixed(2);
+      document.getElementById('lc-mse').textContent = (eVal * eVal).toFixed(2);
+      document.getElementById('lc-huber').textContent = huberLoss(eVal, 1.5).toFixed(2);
+
+      const s = setupCanvas('loss-curve-canvas');
+      if (!s) return;
+      const { ctx, w, h } = s;
+      const padL = 38, padR = 16, padT = 16, padB = 30;
+      const pw = w - padL - padR;
+      const ph = h - padT - padB;
+      const maxY = 16;
+      const toX = e => padL + ((e + 5) / 10) * pw;
+      const toY = v => padT + (1 - Math.min(maxY, v) / maxY) * ph;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // Axes
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(toX(0), padT); ctx.lineTo(toX(0), padT + ph);
+      ctx.moveTo(padL, padT + ph); ctx.lineTo(padL + pw, padT + ph);
+      ctx.stroke();
+
+      const drawFn = (fn, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let i = 0; i <= 100; i++) {
+          const e = -5 + (i / 100) * 10;
+          const x = toX(e), y = toY(fn(e));
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      };
+
+      drawFn(e => e * e, '#e11d48');           // MSE
+      drawFn(e => Math.abs(e), '#059669');     // MAE
+      drawFn(e => huberLoss(e, 1.5), '#4f46e5'); // Huber
+
+      // Vertical marker at current e
+      const cx = toX(eVal);
+      ctx.strokeStyle = '#64748b';
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, padT + ph); ctx.stroke();
+      ctx.setLineDash([]);
+
+      [
+        { v: eVal * eVal, c: '#e11d48' },
+        { v: Math.abs(eVal), c: '#059669' },
+        { v: huberLoss(eVal, 1.5), c: '#4f46e5' }
+      ].forEach(pt => {
+        if (pt.v <= maxY) {
+          ctx.beginPath();
+          ctx.arc(cx, toY(pt.v), 5.5, 0, Math.PI * 2);
+          ctx.fillStyle = pt.c;
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        }
+      });
+
+      ctx.fillStyle = '#64748b';
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.fillText('殘差 e (-5 → +5)', w / 2 - 42, h - 8);
+    }
+
+    // =========================================================================
+    // 4. SCIKIT-LEARN CODE SHOWCASE & COPY
+    // =========================================================================
+    const CODE_CLS = `from sklearn.metrics import (
+    confusion_matrix, accuracy_score, precision_score,
+    recall_score, f1_score, roc_auc_score,
+    average_precision_score, log_loss
+)
+
+# y_true: 真實標籤 (0 或 1), y_prob: 模型預測為正類的機率
+y_true = [1, 0, 1, 1, 0, 1, 0, 0, 1, 0]
+y_prob = [0.92, 0.15, 0.78, 0.42, 0.30, 0.85, 0.61, 0.10, 0.70, 0.25]
+y_pred = [1 if p >= 0.5 else 0 for p in y_prob]
+
+print("混淆矩陣:\\n", confusion_matrix(y_true, y_pred))
+print(f"Accuracy : {accuracy_score(y_true, y_pred):.3f}")
+print(f"Precision: {precision_score(y_true, y_pred):.3f}")
+print(f"Recall   : {recall_score(y_true, y_pred):.3f}")
+print(f"F1-Score : {f1_score(y_true, y_pred):.3f}")
+print(f"ROC-AUC  : {roc_auc_score(y_true, y_prob):.3f}")
+print(f"PR-AUC   : {average_precision_score(y_true, y_prob):.3f}")
+print(f"Log-Loss : {log_loss(y_true, y_prob):.3f}")`;
+
+    const CODE_REG = `import numpy as np
+from sklearn.metrics import (
+    mean_absolute_error, mean_squared_error,
+    root_mean_squared_error, r2_score,
+    mean_absolute_percentage_error
+)
+
+y_true = np.array([2.0, 3.1, 4.5, 5.2, 6.8, 8.0])
+y_pred = np.array([2.2, 2.9, 4.1, 5.5, 6.4, 7.6])
+
+mae  = mean_absolute_error(y_true, y_pred)
+mse  = mean_squared_error(y_true, y_pred)
+rmse = root_mean_squared_error(y_true, y_pred)
+r2   = r2_score(y_true, y_pred)
+mape = mean_absolute_percentage_error(y_true, y_pred)
+
+# 計算 Adjusted R² (假設樣本數 n, 特徵數 p = 2)
+n, p = len(y_true), 2
+adj_r2 = 1 - (1 - r2) * (n - 1) / (n - p - 1)
+
+print(f"MAE : {mae:.3f} | MSE : {mse:.3f} | RMSE: {rmse:.3f}")
+print(f"R²  : {r2:.3f} | Adjusted R²: {adj_r2:.3f} | MAPE: {mape:.2%}")`;
+
+    function highlightPy(code) {
+      return code
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/(#.*$)/gm, '<span class="tok-com">$1</span>')
+        .replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')/g, '<span class="tok-str">$1</span>')
+        .replace(/\b(import|from|as|for|in|if|else|print)\b/g, '<span class="tok-kw">$1</span>')
+        .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
+    }
+
+    function copyCode(which) {
+      const helper = document.getElementById('clipboard-helper');
+      helper.value = which === 'cls' ? CODE_CLS : CODE_REG;
+      helper.select();
+      try {
+        document.execCommand('copy');
+        const el = document.getElementById(which === 'cls' ? 'copy-cls-text' : 'copy-reg-text');
+        el.textContent = '已複製！';
+        setTimeout(() => { el.textContent = '複製程式碼'; }, 1800);
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    // =========================================================================
+    // 5. INITIALIZATION & RESIZE
+    // =========================================================================
+    window.addEventListener('resize', () => {
+      if (activeTab === 'classification') {
+        updateClassification();
+        renderLogLoss();
+      } else if (activeTab === 'regression') {
+        renderRegSandbox();
+        renderLossCurves();
+      }
+    });
+
+    window.onload = () => {
+      document.getElementById('cls-code-block').innerHTML = highlightPy(CODE_CLS);
+      document.getElementById('reg-code-block').innerHTML = highlightPy(CODE_REG);
+      regenClsData();
+      resetRegData();
+      switchTab('overview');
+    };
+  </script>
+</body>
+</html>
